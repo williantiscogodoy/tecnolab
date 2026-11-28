@@ -6,6 +6,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import floatformat
 from django.template.loader import render_to_string
+from django.db.models import ProtectedError
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.timezone import localtime
@@ -414,3 +415,41 @@ def producto_actualizar_fecha(request, pk):
     Producto.objects.filter(pk=producto.pk).update(precio_venta_actualizado=timezone.now())
     messages.success(request, f"Fecha del precio de “{producto.nombre}” actualizada. El precio no cambió.")
     return redirect("producto_editar" if es_admin else "tecnico_producto_editar", pk=producto.pk)
+
+
+@admin_o_tecnico
+def tecnico_producto_eliminar(request, pk):
+    """El técnico quita productos de categorías técnicas con la misma regla que el administrador.
+
+    Sin historial de movimientos se elimina; con historial solo se desactiva, para no perder
+    registros (el administrador puede reactivarlo). Solo productos activos de categorías técnicas.
+    """
+    if rol_de(request.user) == ADMIN:
+        return redirect("producto_eliminar", pk=pk)
+
+    producto = get_object_or_404(Producto, pk=pk, activo=True, categoria__es_tecnica=True)
+    num_movimientos = producto.movimiento_set.count()
+    tiene_movimientos = num_movimientos > 0
+
+    if request.method == "POST":
+        if tiene_movimientos:
+            if request.POST.get("accion") == "desactivar":
+                producto.activo = False
+                producto.save(update_fields=["activo"])
+                messages.success(request, f"“{producto.nombre}” se desactivó. Su historial se conserva y el administrador puede reactivarlo.")
+        else:
+            nombre = producto.nombre
+            try:
+                producto.delete()
+            except ProtectedError:   # está usado en una reparación: no se puede borrar, solo desactivar
+                messages.error(request, f"“{nombre}” está usado en reparaciones y no se puede eliminar. Pídele al administrador que lo desactive.")
+                return redirect("tecnico_producto_editar", pk=pk)
+            messages.success(request, f"“{nombre}” se eliminó.")
+        return redirect("tecnico_panel")
+
+    return render(request, "productos/eliminar.html", {
+        "producto": producto,
+        "tiene_movimientos": tiene_movimientos,
+        "num_movimientos": num_movimientos,
+        "modo_tecnico": True,
+    })

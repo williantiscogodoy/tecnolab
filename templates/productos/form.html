@@ -172,6 +172,7 @@
       </section>
 
       <div class="form-actions reveal" style="--i:6">
+        {% if modo_tecnico and producto %}<a class="btn danger keep-label" style="margin-right:auto" href="{% url 'tecnico_producto_eliminar' producto.pk %}"><svg class="ico"><use href="#i-trash"/></svg><span>Eliminar</span></a>{% endif %}
         <a class="btn keep-label" href="{% if modo_tecnico %}{% url 'tecnico_panel' %}{% else %}{% url 'producto_lista' %}{% endif %}">Cancelar</a>
         <button class="btn primary keep-label" type="submit"><svg class="ico"><use href="#i-check"/></svg><span>{% if producto %}Guardar cambios{% else %}Crear producto{% endif %}</span></button>
       </div>

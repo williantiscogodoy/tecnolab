@@ -42,6 +42,7 @@ urlpatterns = [
     path("productos/<int:pk>/actualizar-fecha/", tecnico.producto_actualizar_fecha, name="producto_actualizar_fecha"),
     path("tecnico/producto/nuevo/", tecnico.tecnico_producto_crear, name="tecnico_producto_crear"),
     path("tecnico/producto/<int:pk>/editar/", tecnico.tecnico_producto_editar, name="tecnico_producto_editar"),
+    path("tecnico/producto/<int:pk>/eliminar/", tecnico.tecnico_producto_eliminar, name="tecnico_producto_eliminar"),
     path("tecnico/producto/<int:pk>/compatibles/buscar/", tecnico.tecnico_compat_buscar, name="tecnico_compat_buscar"),
     path("tecnico/producto/<int:pk>/compatibles/agregar/", tecnico.tecnico_compat_agregar, name="tecnico_compat_agregar"),
     path("tecnico/producto/<int:pk>/compatibles/<int:otro>/quitar/", tecnico.tecnico_compat_quitar, name="tecnico_compat_quitar"),
