@@ -9,12 +9,15 @@ Quién puede qué:
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, F, Q, Sum
+from django.db.models import Count, F, IntegerField, Q, Sum, Value
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from .busqueda import buscar
 from .models import Movimiento, Producto, Reposicion, ReposicionItem
 from .roles import ADMIN, admin_o_tecnico, rol_de, solo_admin
 
@@ -139,11 +142,13 @@ def reposicion_detalle(request, pk):
         ver = "todos" if request.GET.get("ver") == "todos" else "bajo"
         candidatos = _productos_visibles(request.user).exclude(reposicion_items__reposicion=lista)
         if q:
-            candidatos = candidatos.filter(Q(nombre__icontains=q) | Q(sku__icontains=q))
-        elif ver == "bajo":
-            candidatos = candidatos.filter(stock__lte=F("stock_minimo"))
+            candidatos = buscar(candidatos, q, ("nombre", "sku", "categoria__nombre", "descripcion"))
+        else:
+            candidatos = candidatos.annotate(_aprox=Value(0, output_field=IntegerField()))
+            if ver == "bajo":
+                candidatos = candidatos.filter(stock__lte=F("stock_minimo"))
         total_candidatos = candidatos.count()
-        resultados = list(candidatos.order_by(F("stock") - F("stock_minimo"), "nombre")[:MAX_RESULTADOS])
+        resultados = list(candidatos.order_by("_aprox", F("stock") - F("stock_minimo"), "nombre")[:MAX_RESULTADOS])
         for p in resultados:
             p.sugerido = _sugerido(p)
 
@@ -162,6 +167,12 @@ def reposicion_detalle(request, pk):
         "es_admin": es_admin,
         "puede_cancelar": lista.abierta and (es_admin or lista.creado_por_id == request.user.id),
     }
+    # Búsqueda en vivo: el navegador pide solo los trozos que cambian
+    if request.GET.get("partial") and lista.abierta:
+        return JsonResponse({
+            "chips": render_to_string("reposicion/_picker_chips.html", contexto, request),
+            "candidatos": render_to_string("reposicion/_candidatos.html", contexto, request),
+        })
     return render(request, "reposicion/detalle.html", contexto)
 
 

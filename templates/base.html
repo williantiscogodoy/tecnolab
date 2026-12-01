@@ -388,7 +388,22 @@
     /* Búsqueda en vivo reutilizable: pide al servidor solo los trozos de página que cambian */
     window.TL = window.TL || {};
     TL.vivo = function (cfg) {
-      var input = cfg.input, regiones = cfg.regiones, timer = null, ctrl = null;
+      var input = cfg.input, regiones = cfg.regiones, timer = null, ctrl = null, form = input.form;
+
+      // Otros campos del formulario (selectores, fechas, campos ocultos): también viajan en la búsqueda
+      function campos() {
+        return form ? Array.prototype.filter.call(form.elements, function (el) {
+          return el.name && el !== input && !/^(submit|button|reset|file)$/.test(el.type);
+        }) : [];
+      }
+      // Tras pedir una URL (p. ej. al pulsar un enlace como "Stock bajo"), el formulario refleja lo que se está viendo
+      function sincronizar(u) {
+        campos().forEach(function (el) {
+          if (el.type === 'checkbox' || el.type === 'radio') return;
+          var v = u.searchParams.get(el.name);
+          el.value = v === null ? '' : v;
+        });
+      }
 
       function pedir(u) {
         if (ctrl) ctrl.abort();
@@ -404,6 +419,7 @@
               regiones[k].classList.remove('cargando');
             });
             history.replaceState(null, '', u.pathname + u.search);
+            sincronizar(u);
             if (cfg.alActualizar) cfg.alActualizar();
           })
           .catch(function (e) { if (e.name !== 'AbortError') window.location.href = u.href; });
@@ -417,6 +433,11 @@
       function actual() {
         var u = new URL(location.href);
         u.searchParams.delete('page'); u.searchParams.delete('partial');
+        campos().forEach(function (el) {
+          if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) { u.searchParams.delete(el.name); return; }
+          var v = (el.value || '').trim();
+          if (v) u.searchParams.set(el.name, v); else u.searchParams.delete(el.name);
+        });
         return conTexto(u);
       }
 
@@ -426,6 +447,11 @@
       });
       input.form.addEventListener('submit', function (e) {
         e.preventDefault(); clearTimeout(timer); pedir(actual());
+      });
+      // Selectores y fechas: se aplican al instante, sin pulsar "Filtrar"
+      input.form.addEventListener('change', function (e) {
+        if (e.target === input || !e.target.matches('select, input[type="date"], input[type="checkbox"], input[type="radio"]')) return;
+        clearTimeout(timer); pedir(actual());
       });
       document.addEventListener('click', function (e) {
         var a = e.target.closest('a[data-vivo]');

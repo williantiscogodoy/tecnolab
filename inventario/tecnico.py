@@ -19,6 +19,7 @@ from .clientes import leer_monto
 from .forms import ProductoTecnicoForm
 from .models import CajaMovimiento, Categoria, Cliente, Movimiento, Producto, Reparacion, Venta
 from .roles import ADMIN, admin_o_tecnico, rol_de
+from .busqueda import buscar
 from .utils import url_params
 
 
@@ -40,15 +41,10 @@ def tecnico_panel(request):
         bajas=Count("pk", filter=Q(stock__gt=0, stock__lte=F("stock_minimo"))),
     )
 
-    # Búsqueda: cada palabra debe aparecer en el nombre, SKU, descripción o categoría
+    # Búsqueda tolerante: cada palabra debe estar en el nombre, SKU, descripción o categoría
+    # (sin importar espacios, guiones, tildes ni errores de ortografía); lo aproximado va al final
     productos = Producto.objects.filter(activo=True).select_related("categoria").prefetch_related("imagenes")
-    for palabra in q.split():
-        productos = productos.filter(
-            Q(nombre__icontains=palabra)
-            | Q(sku__icontains=palabra)
-            | Q(descripcion__icontains=palabra)
-            | Q(categoria__nombre__icontains=palabra)
-        )
+    productos = buscar(productos, q, ("nombre", "sku", "descripcion", "categoria__nombre"))
 
     if cat_id:
         productos = productos.filter(categoria_id=cat_id)
@@ -60,7 +56,7 @@ def tecnico_panel(request):
         productos = productos.filter(stock__lte=F("stock_minimo"))
 
     # PRIORIDAD: primero las categorías técnicas, después el resto
-    productos = productos.order_by("-categoria__es_tecnica", "categoria__nombre", "nombre")
+    productos = productos.order_by("_aprox", "-categoria__es_tecnica", "categoria__nombre", "nombre")
     page_obj = Paginator(productos, 24).get_page(request.GET.get("page"))
 
     # Filtros rápidos por categoría técnica
@@ -270,18 +266,13 @@ def tecnico_compat_buscar(request, pk):
         .exclude(pk__in=p.compatibles.values("pk"))
         .select_related("categoria").prefetch_related("imagenes")
     )
-    for palabra in q.split():
-        candidatos = candidatos.filter(
-            Q(nombre__icontains=palabra)
-            | Q(sku__icontains=palabra)
-            | Q(categoria__nombre__icontains=palabra)
-        )
+    candidatos = buscar(candidatos, q, ("nombre", "sku", "categoria__nombre"))
     candidatos = candidatos.annotate(
         _orden=Case(
             When(categoria_id=p.categoria_id, then=Value(0)),
             default=Value(1), output_field=IntegerField(),
         )
-    ).order_by("_orden", "nombre")[:12]
+    ).order_by("_aprox", "_orden", "nombre")[:12]
 
     return JsonResponse({
         "resultados": [

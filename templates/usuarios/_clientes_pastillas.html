@@ -1,0 +1,3 @@
+    <a class="pill" data-vivo href="?{% if q %}q={{ q|urlencode }}{% endif %}" {% if not ver %}aria-current="true"{% endif %}>Activos <small>{{ conteos.activos }}</small></a>
+    <a class="pill" data-vivo href="?ver=deuda{% if q %}&q={{ q|urlencode }}{% endif %}" {% if ver == 'deuda' %}aria-current="true"{% endif %}>Con deuda <small>{{ conteos.deuda }}</small></a>
+    <a class="pill" data-vivo href="?ver=inactivos{% if q %}&q={{ q|urlencode }}{% endif %}" {% if ver == 'inactivos' %}aria-current="true"{% endif %}>Inactivos <small>{{ conteos.inactivos }}</small></a>

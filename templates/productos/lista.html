@@ -54,7 +54,7 @@
   <form class="toolbar" method="get" id="filtros" role="search">
     <div class="search">
       <svg class="ico"><use href="#i-search"/></svg>
-      <input class="input" type="search" name="q" value="{{ q }}" placeholder="Buscar por nombre o SKU" aria-label="Buscar productos">
+      <input class="input" type="search" name="q" id="q" value="{{ q }}" placeholder="Buscar por nombre, SKU o categoría" aria-label="Buscar productos" autocomplete="off">
     </div>
     <select class="input" name="categoria" aria-label="Filtrar por categoría">
       <option value="">Todas las categorías</option>
@@ -68,126 +68,14 @@
       <option value="sin_costo" {% if estado == 'sin_costo' %}selected{% endif %}>Sin precio de compra</option>
     </select>
     <button class="btn keep-label" type="submit">Filtrar</button>
-    {% if hay_filtros %}<a class="link" href="{% url 'producto_lista' %}">Limpiar</a>{% endif %}
-    {% if page_obj %}
+    <span id="acciones">{% include "productos/_acciones.html" %}</span>
     <div class="view-toggle" role="group" aria-label="Forma de mostrar los productos">
       <button type="button" data-vista="lista" aria-pressed="true"><svg class="ico"><use href="#i-list"/></svg><span>Lista</span></button>
       <button type="button" data-vista="cajas" aria-pressed="false"><svg class="ico"><use href="#i-grid"/></svg><span>Cajas</span></button>
     </div>
-    {% endif %}
   </form>
 
-  {% if page_obj %}
-  <div id="vistaAdmin" data-vista="lista">
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Producto</th>
-          <th class="hide-md">Categoría</th>
-          <th class="num hide-sm">Precio</th>
-          <th class="num">Stock</th>
-          <th><span class="sr-only" style="position:absolute;left:-9999px">Acciones</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for p in page_obj %}
-        <tr class="{% if not p.activo %}is-off{% endif %}" data-detalle="{% url 'tecnico_producto' p.pk %}">
-          <td>
-            <div class="cell-prod">
-              {% if p.portada_url %}<img class="thumb" src="{{ p.portada_url }}" alt="" loading="lazy">
-              {% else %}<div class="thumb ph" aria-hidden="true"><svg class="ico"><use href="#i-image"/></svg></div>{% endif %}
-              <div>
-                <button type="button" class="name row-open">{{ p.nombre }}</button>
-                <span class="sub">{% if p.sku %}{{ p.sku }}{% else %}Sin SKU{% endif %}{% if not p.activo %} · <span class="badge off" style="padding:0.05rem 0.45rem">Inactivo</span>{% endif %}{% if p.precio_compra == 0 %} · <span class="badge low" style="padding:0.05rem 0.45rem">Falta costo</span>{% endif %}</span>
-              </div>
-            </div>
-          </td>
-          <td class="hide-md dim">{{ p.categoria.nombre }}</td>
-          <td class="num hide-sm dim">Bs {{ p.precio_venta|floatformat:"2g" }}</td>
-          <td>
-            <div class="stock-cell">
-              <strong>{{ p.stock }}</strong>
-              {% if p.stock == 0 %}<span class="badge out">Agotado</span>
-              {% elif p.stock <= p.stock_minimo %}<span class="badge low">Stock bajo</span>
-              {% else %}<span class="badge in hide-sm">Disponible</span>{% endif %}
-            </div>
-          </td>
-          <td>
-            <div class="row-actions">
-              {% if p.activo %}<a class="act" href="{% url 'movimiento_crear' %}?producto={{ p.pk }}" aria-label="Registrar movimiento de {{ p.nombre }}" title="Registrar movimiento"><svg class="ico"><use href="#i-swap"/></svg></a>{% endif %}
-              <a class="act" href="{% url 'producto_editar' p.pk %}" aria-label="Editar {{ p.nombre }}" title="Editar"><svg class="ico"><use href="#i-edit"/></svg></a>
-              <a class="act danger" href="{% url 'producto_eliminar' p.pk %}" aria-label="Eliminar {{ p.nombre }}" title="Eliminar"><svg class="ico"><use href="#i-trash"/></svg></a>
-            </div>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-
-  <div class="cajas-wrap">
-    <div class="grid">
-      {% for p in page_obj %}
-      <article class="card {% if p.categoria.es_tecnica %}tec{% endif %} {% if not p.activo %}is-off{% endif %}" data-detalle="{% url 'tecnico_producto' p.pk %}">
-        <div class="card-top">
-          {% if p.portada_url %}<img class="thumb" src="{{ p.portada_url }}" alt="" loading="lazy">
-          {% else %}<div class="thumb ph" aria-hidden="true"><svg class="ico"><use href="#i-image"/></svg></div>{% endif %}
-          <div style="min-width:0">
-            <h3><button type="button" class="card-open">{{ p.nombre }}</button></h3>
-            <div class="meta">
-              <span>{% if p.sku %}{{ p.sku }}{% else %}Sin SKU{% endif %}</span>
-              {% if p.categoria.es_tecnica %}<span class="badge tec">Técnico</span>{% endif %}
-              <span>{{ p.categoria.nombre }}</span>
-              {% if not p.activo %}<span class="badge off">Inactivo</span>{% endif %}
-              {% if p.precio_compra == 0 %}<span class="badge low">Falta costo</span>{% endif %}
-            </div>
-          </div>
-        </div>
-        <div class="card-price">Bs {{ p.precio_venta|floatformat:"2g" }}</div>
-        <div class="card-stock">
-          <div class="n">{{ p.stock }}<small>disponible{{ p.stock|pluralize }}</small></div>
-          {% if p.stock == 0 %}<span class="badge out">Agotado</span>
-          {% elif p.stock <= p.stock_minimo %}<span class="badge low">Stock bajo</span>
-          {% else %}<span class="badge in">Disponible</span>{% endif %}
-        </div>
-        <div class="card-actions">
-          <div class="row-actions">
-            {% if p.activo %}<a class="act" href="{% url 'movimiento_crear' %}?producto={{ p.pk }}" aria-label="Registrar movimiento de {{ p.nombre }}" title="Registrar movimiento"><svg class="ico"><use href="#i-swap"/></svg></a>{% endif %}
-            <a class="act" href="{% url 'producto_editar' p.pk %}" aria-label="Editar {{ p.nombre }}" title="Editar"><svg class="ico"><use href="#i-edit"/></svg></a>
-            <a class="act danger" href="{% url 'producto_eliminar' p.pk %}" aria-label="Eliminar {{ p.nombre }}" title="Eliminar"><svg class="ico"><use href="#i-trash"/></svg></a>
-          </div>
-        </div>
-      </article>
-      {% endfor %}
-    </div>
-  </div>
-  </div>
-
-  <div class="pager">
-    <span>Mostrando {{ page_obj.start_index }}–{{ page_obj.end_index }} de {{ page_obj.paginator.count }}</span>
-    {% if page_obj.paginator.num_pages > 1 %}
-    <div class="btns">
-      <a class="btn keep-label" href="?{% if qs %}{{ qs }}&{% endif %}page={{ pag_anterior }}" {% if not page_obj.has_previous %}aria-disabled="true" tabindex="-1"{% endif %}>Anterior</a>
-      <a class="btn keep-label" href="?{% if qs %}{{ qs }}&{% endif %}page={{ pag_siguiente }}" {% if not page_obj.has_next %}aria-disabled="true" tabindex="-1"{% endif %}>Siguiente</a>
-    </div>
-    {% endif %}
-  </div>
-
-  {% else %}
-  <div class="empty static">
-    <svg class="ico"><use href="#i-box"/></svg>
-    {% if hay_filtros %}
-      <strong>No encontramos productos con esos filtros</strong>
-      Prueba con otra búsqueda o quita los filtros.
-      <a class="btn keep-label" href="{% url 'producto_lista' %}">Limpiar filtros</a>
-    {% else %}
-      <strong>Aún no tienes productos</strong>
-      Agrega el primero para empezar a controlar tu inventario.
-      <a class="btn primary keep-label" href="{% url 'producto_crear' %}"><svg class="ico"><use href="#i-plus"/></svg><span>Nuevo producto</span></a>
-    {% endif %}
-  </div>
-  {% endif %}
+  <div id="resultados">{% include "productos/_resultados.html" %}</div>
 </section>
 
 {% include "producto/_modal.html" %}
@@ -196,31 +84,40 @@
 {% block extra_js %}
 {% include "producto/_modal_js.html" %}
 <script>
-  // Los filtros de lista se aplican al instante
-  document.querySelectorAll('#filtros select').forEach(function (s) {
-    s.addEventListener('change', function () { document.getElementById('filtros').submit(); });
-  });
-
-  // Lista o cajas (se recuerda la elección) y detalle al tocar un producto
   (function () {
-    var wrap = document.getElementById('vistaAdmin');
-    if (!wrap) return;
+    var cont = document.getElementById('resultados');
     var botones = document.querySelectorAll('.view-toggle button');
-    function vista(v) {
-      wrap.dataset.vista = v;
-      botones.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.vista === v)); });
-      try { localStorage.setItem('tecnolab-vista-admin', v); } catch (e) {}
-    }
-    botones.forEach(function (b) { b.addEventListener('click', function () { vista(b.dataset.vista); }); });
-    var guardada = 'lista';
-    try { guardada = localStorage.getItem('tecnolab-vista-admin') || 'lista'; } catch (e) {}
-    vista(guardada === 'cajas' ? 'cajas' : 'lista');
+    var vistaActual = 'lista';
+    try { vistaActual = localStorage.getItem('tecnolab-vista-admin') === 'cajas' ? 'cajas' : 'lista'; } catch (e) {}
 
-    wrap.addEventListener('click', function (e) {
+    // Lista o cajas (se recuerda la elección). Se vuelve a aplicar cada vez que cambian los resultados.
+    function aplicarVista() {
+      var wrap = document.getElementById('vistaAdmin');
+      if (wrap) wrap.dataset.vista = vistaActual;
+      botones.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.vista === vistaActual)); });
+    }
+    botones.forEach(function (b) {
+      b.addEventListener('click', function () {
+        vistaActual = b.dataset.vista;
+        try { localStorage.setItem('tecnolab-vista-admin', vistaActual); } catch (e) {}
+        aplicarVista();
+      });
+    });
+
+    // Detalle al tocar un producto (un solo oyente sirve aunque los resultados se redibujen)
+    cont.addEventListener('click', function (e) {
       if (e.target.closest('a, .act')) return;   // los iconos de mover/editar/eliminar siguen su camino
       var f = e.target.closest('[data-detalle]');
       if (f) TL.producto.abrirDetalle(f.dataset.detalle);
     });
+
+    // Búsqueda en vivo: escribir, elegir categoría o estado actualiza al instante
+    TL.vivo({
+      input: document.getElementById('q'),
+      regiones: { acciones: document.getElementById('acciones'), resultados: cont },
+      alActualizar: aplicarVista
+    });
+    aplicarVista();
   })();
 </script>
 {% endblock %}

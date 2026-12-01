@@ -1,0 +1,3 @@
+<a class="chip-link" data-vivo data-limpiar href="?ver=bajo" {% if not q and ver == 'bajo' %}aria-current="true"{% endif %}>Stock bajo</a>
+<a class="chip-link" data-vivo data-limpiar href="?ver=todos" {% if not q and ver == 'todos' %}aria-current="true"{% endif %}>Todos</a>
+{% if q %}<a class="link" data-vivo data-limpiar href="?ver={{ ver }}">Limpiar</a>{% endif %}

@@ -6,13 +6,16 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, DecimalField, ExpressionWrapper, F, Q, Sum
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.utils.http import urlencode
 
 from .forms import CategoriaForm, MovimientoForm, ProductoForm
 from .clientes import deudas_por_cliente
+from .busqueda import buscar
 from .models import CajaMovimiento, Categoria, Movimiento, Producto, Reparacion
 from .roles import ADMIN, TECNICO, admin_o_tecnico, rol_de
 from .roles import solo_admin as staff_required
@@ -95,8 +98,6 @@ def producto_lista(request):
     categoria = request.GET.get("categoria", "")
     estado = request.GET.get("estado", "")
 
-    if q:
-        productos = productos.filter(Q(nombre__icontains=q) | Q(sku__icontains=q))
     if categoria.isdigit():
         productos = productos.filter(categoria_id=int(categoria))
     if estado == "activos":
@@ -108,13 +109,16 @@ def producto_lista(request):
     elif estado == "sin_costo":
         productos = productos.filter(precio_compra=0)
 
-    page_obj = Paginator(productos.order_by("nombre"), 12).get_page(request.GET.get("page"))
+    # Búsqueda tolerante (espacios, guiones, tildes, errores de ortografía); lo aproximado va al final
+    productos = buscar(productos, q, ("nombre", "sku", "categoria__nombre", "descripcion"))
+    page_obj = Paginator(productos.order_by("_aprox", "nombre"), 12).get_page(request.GET.get("page"))
 
     # Conserva los filtros al cambiar de página
     params = request.GET.copy()
     params.pop("page", None)
 
-    return render(request, "productos/lista.html", {
+    params.pop("partial", None)
+    contexto = {
         "page_obj": page_obj,
         "pag_anterior": max(page_obj.number - 1, 1),
         "pag_siguiente": min(page_obj.number + 1, page_obj.paginator.num_pages),
@@ -125,7 +129,14 @@ def producto_lista(request):
         "hay_filtros": bool(q or categoria or estado),
         "categorias": Categoria.objects.order_by("nombre"),
         "total_general": Producto.objects.count(),
-    })
+    }
+    # Búsqueda en vivo: el navegador pide solo los trozos que cambian
+    if request.GET.get("partial"):
+        return JsonResponse({
+            "acciones": render_to_string("productos/_acciones.html", contexto, request),
+            "resultados": render_to_string("productos/_resultados.html", contexto, request),
+        })
+    return render(request, "productos/lista.html", contexto)
 
 
 @staff_required
@@ -293,15 +304,16 @@ def movimiento_lista(request):
             registros = registros.filter(metodo=metodo_sel)
         else:
             metodo_sel = ""
-        for palabra in q.split():
-            registros = registros.filter(Q(concepto__icontains=palabra) | Q(cliente__nombre__icontains=palabra))
+        registros = buscar(registros, q, ("concepto", "cliente__nombre"))
         registros = registros.order_by("-fecha", "-pk")
         totales = {r["tipo"]: r["t"] for r in base_mov.values("tipo").annotate(t=Sum("cantidad")).order_by()}
     else:
         caja_sel = metodo_sel = ""
         registros = base_mov
         if q:
-            registros = registros.filter(Q(producto__nombre__icontains=q) | Q(producto__sku__icontains=q))
+            # Primero se buscan los productos (pocos) y luego sus movimientos (muchos)
+            encontrados = list(buscar(Producto.objects.all(), q, ("nombre", "sku", "categoria__nombre")).values_list("pk", flat=True))
+            registros = registros.filter(producto__in=encontrados)
         if tipo in (Movimiento.ENTRADA, Movimiento.SALIDA):
             registros = registros.filter(tipo=tipo)
         else:
@@ -316,7 +328,8 @@ def movimiento_lista(request):
 
     deudas = deudas_por_cliente() if es_admin else {}
     fechas = {k: v for k, v in (("desde", desde.isoformat() if desde else ""), ("hasta", hasta.isoformat() if hasta else "")) if v}
-    return render(request, "movimientos/lista.html", {
+    params.pop("partial", None)
+    contexto = {
         "es_admin": es_admin,
         "vista": vista,
         "tab_inventario": "?" + urlencode(fechas),
@@ -339,7 +352,16 @@ def movimiento_lista(request):
         "caja_productos": cajas[CajaMovimiento.PRODUCTOS],
         "por_cobrar": sum(deudas.values(), 0),
         "n_deudores": len(deudas),
-    })
+    }
+    # Búsqueda en vivo: el navegador pide solo los trozos que cambian (totales, pestañas, tabla)
+    if request.GET.get("partial"):
+        return JsonResponse({
+            "resumen": render_to_string("movimientos/_resumen.html", contexto, request),
+            "pestanas": render_to_string("movimientos/_pestanas.html", contexto, request),
+            "acciones": render_to_string("movimientos/_acciones.html", contexto, request),
+            "resultados": render_to_string("movimientos/_resultados.html", contexto, request),
+        })
+    return render(request, "movimientos/lista.html", contexto)
 
 
 @staff_required

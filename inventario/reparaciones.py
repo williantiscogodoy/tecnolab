@@ -16,6 +16,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from .forms import ReparacionEstadoForm, ReparacionForm
+from .busqueda import buscar
 from .models import CajaMovimiento, Movimiento, Producto, Reparacion, ReparacionEquipo, ReparacionPieza
 from .roles import ADMIN, admin_o_tecnico, rol_de
 from .utils import url_params
@@ -166,23 +167,18 @@ def reparacion_lista(request):
 
     cuentas = {r["estado"]: r["n"] for r in _alcance(request.user).order_by().values("estado").annotate(n=Count("pk"))}
 
-    reparaciones = base
-    for palabra in q.split():
-        filtro = (
-            Q(cliente__icontains=palabra) | Q(equipo__icontains=palabra)
-            | Q(telefono_cliente__icontains=palabra) | Q(trabajo__icontains=palabra)
-            | Q(notas__icontains=palabra)
-            | Q(equipos__modelo__icontains=palabra) | Q(equipos__falla__icontains=palabra)
-        )
-        codigo = re.fullmatch(r"[Rr]?-?0*(\d+)", palabra)  # permite buscar "R-0012" o "12"
-        if codigo:
-            filtro |= Q(pk=int(codigo.group(1)))
-        reparaciones = reparaciones.filter(filtro)
-    reparaciones = reparaciones.distinct()  # un mismo trabajo puede coincidir por varios equipos
+    # Si lo escrito es un código ("R-0012" o "12") también se trae esa reparación
+    codigo = re.fullmatch(r"[Rr]?-?0*(\d+)", q)
+    reparaciones = buscar(
+        base, q,
+        ("cliente", "equipo", "telefono_cliente", "trabajo", "notas", "equipos__modelo", "equipos__falla"),
+        ids_extra=[int(codigo.group(1))] if codigo else (),
+    )
     if estado in estados_validos:
         reparaciones = reparaciones.filter(estado=estado)
     else:
         estado = ""
+    reparaciones = reparaciones.order_by("_aprox", "-creado", "-pk")
 
     page_obj = Paginator(reparaciones, 15).get_page(request.GET.get("page"))
     params = request.GET.copy()

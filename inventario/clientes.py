@@ -9,9 +9,11 @@ from django.db.models import Count, Max, Q, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import floatformat
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from .busqueda import buscar
 from .models import CajaMovimiento, Cliente, Venta
 from .roles import admin_o_tecnico, solo_admin
 
@@ -123,10 +125,8 @@ class ClienteForm(forms.ModelForm):
 def clientes_buscar(request):
     """Clientes activos para elegir al retirar una pieza; primero los que compraron hace poco."""
     q = request.GET.get("q", "").strip()
-    clientes = Cliente.objects.filter(activo=True)
-    for palabra in q.split():
-        clientes = clientes.filter(Q(nombre__icontains=palabra) | Q(telefono__icontains=palabra))
-    clientes = list(clientes.annotate(ultima=Max("ventas__fecha")).order_by("-ultima", "nombre")[:8])
+    clientes = buscar(Cliente.objects.filter(activo=True), q, ("nombre", "telefono"))
+    clientes = list(clientes.annotate(ultima=Max("ventas__fecha")).order_by("_aprox", "-ultima", "nombre")[:8])
     deudas = deudas_por_cliente()
     return JsonResponse({"resultados": [_datos_cliente(c, deudas.get(c.pk, CERO)) for c in clientes]})
 
@@ -165,10 +165,9 @@ def clientes_lista(request):
     else:
         ver = ""
         clientes = clientes.filter(activo=True)
-    for palabra in q.split():
-        clientes = clientes.filter(Q(nombre__icontains=palabra) | Q(telefono__icontains=palabra))
+    clientes = buscar(clientes, q, ("nombre", "telefono"))
 
-    page_obj = Paginator(clientes.order_by("nombre"), 20).get_page(request.GET.get("page"))
+    page_obj = Paginator(clientes.order_by("_aprox", "nombre"), 20).get_page(request.GET.get("page"))
     compras = {
         r["cliente"]: r
         for r in Venta.objects.filter(cliente__in=[c.pk for c in page_obj])
@@ -181,7 +180,8 @@ def clientes_lista(request):
 
     params = request.GET.copy()
     params.pop("page", None)
-    return render(request, "usuarios/clientes_lista.html", {
+    params.pop("partial", None)
+    contexto = {
         "tab": "clientes",
         "page_obj": page_obj,
         "pag_anterior": max(page_obj.number - 1, 1),
@@ -191,7 +191,14 @@ def clientes_lista(request):
         "deuda_total": sum(deudas.values(), CERO),
         "n_deudores": len(deudas),
         "hay_filtros": bool(q or ver),
-    })
+    }
+    # Búsqueda en vivo: el navegador pide solo los trozos que cambian
+    if request.GET.get("partial"):
+        return JsonResponse({
+            "pastillas": render_to_string("usuarios/_clientes_pastillas.html", contexto, request),
+            "resultados": render_to_string("usuarios/_clientes_resultados.html", contexto, request),
+        })
+    return render(request, "usuarios/clientes_lista.html", contexto)
 
 
 @solo_admin

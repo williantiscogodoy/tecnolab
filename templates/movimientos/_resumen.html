@@ -1,0 +1,31 @@
+{% if vista == 'caja' %}
+<section class="summary reveal" style="--i:1" aria-label="Cajas">
+  <div class="stat">
+    <div class="chip cash"><svg class="ico"><use href="#i-wrench"/></svg></div>
+    <div><small>Caja técnico{% if hay_fechas %} (filtro){% endif %}</small><strong>Bs {{ caja_tecnico.total|floatformat:"2g" }}</strong><span class="sub-n">Efectivo Bs {{ caja_tecnico.EFECTIVO|floatformat:"2g" }} · QR Bs {{ caja_tecnico.QR|floatformat:"2g" }}</span></div>
+  </div>
+  <div class="stat">
+    <div class="chip in"><svg class="ico"><use href="#i-wallet"/></svg></div>
+    <div><small>Caja productos{% if hay_fechas %} (filtro){% endif %}</small><strong>Bs {{ caja_productos.total|floatformat:"2g" }}</strong><span class="sub-n">Efectivo Bs {{ caja_productos.EFECTIVO|floatformat:"2g" }} · QR Bs {{ caja_productos.QR|floatformat:"2g" }}</span></div>
+  </div>
+  {% if es_admin %}
+  <div class="stat">
+    <div class="chip out"><svg class="ico"><use href="#i-users"/></svg></div>
+    <div><small>Por cobrar (fiado)</small><strong>Bs {{ por_cobrar|floatformat:"2g" }}</strong><span class="sub-n">{% if n_deudores == 1 %}1 cliente con deuda{% else %}{{ n_deudores }} clientes con deuda{% endif %}</span></div>
+  </div>
+  {% endif %}
+</section>
+{% else %}
+<section class="summary reveal" style="--i:1" aria-label="Resumen del periodo filtrado">
+  {% if es_admin %}
+  <div class="stat">
+    <div class="chip in"><svg class="ico"><use href="#i-layers"/></svg></div>
+    <div><small>Unidades que entraron{% if hay_filtros %} (filtro){% endif %}</small><strong>{{ total_entradas }}<span class="unit">u.</span></strong></div>
+  </div>
+  {% endif %}
+  <div class="stat">
+    <div class="chip out"><svg class="ico"><use href="#i-swap"/></svg></div>
+    <div><small>{% if es_admin %}Unidades que salieron{% else %}Piezas que retiraste{% endif %}{% if hay_filtros %} (filtro){% endif %}</small><strong>{{ total_salidas }}<span class="unit">u.</span></strong></div>
+  </div>
+</section>
+{% endif %}
