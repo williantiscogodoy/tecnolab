@@ -264,6 +264,24 @@
       return t;
     }
 
+    // Disponibilidad total: lo que hay de este producto más lo de cada compatible, con el desglose
+    function pintarTotal() {
+      var caja = $('pTotal'), items = actual.compatibles || [];
+      if (!items.length) { caja.hidden = true; return; }
+      var propio = actual.stock || 0, total = propio;
+      items.forEach(function (it) { total += it.stock || 0; });
+      $('pTotalN').textContent = total;
+      var ul = $('pTotalLista'); ul.innerHTML = '';
+      [{ nombre: 'Este producto', n: propio, propio: true }].concat(items.map(function (it) { return { nombre: it.nombre, n: it.stock || 0 }; }))
+        .forEach(function (x) {
+          var li = el('li', (x.propio ? 'propio ' : '') + (x.n ? '' : 'cero'));
+          li.appendChild(el('span', 'nom', x.nombre));
+          li.appendChild(el('b', null, String(x.n)));
+          ul.appendChild(li);
+        });
+      caja.hidden = false;
+    }
+
     function pintarLista() {
       var items = actual.compatibles || [];
       cpLista.innerHTML = '';
@@ -285,6 +303,7 @@
         }
         cpLista.appendChild(li);
       });
+      pintarTotal();   // también al añadir o quitar un compatible
     }
 
     function pintarResultados(lista) {
@@ -353,7 +372,7 @@
       var hay = d.usa_compatibilidad || (d.compatibles && d.compatibles.length > 0);
       $('pCompat').hidden = !hay;
       cpBuscar.hidden = true; cpQ.value = ''; cpRes.innerHTML = ''; mensaje('');
-      if (hay) pintarLista();
+      if (hay) pintarLista(); else pintarTotal();
     }
 
     /* ---------- Pintar el detalle ---------- */
