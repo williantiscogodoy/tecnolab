@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block title %}Punto de venta{% endblock %}
+{% block page_title %}Punto de venta{% endblock %}
+{% block page_sub %}<span class="date">{% if jornada %}Jornada iniciada a las {{ jornada.inicio|date:"H:i" }}{% else %}Jornada no iniciada{% endif %}</span>{% endblock %}
+
+{% block extra_head %}
+{% include "ventas/_estilos.html" %}
+<style>
+  .pos { display: grid; grid-template-columns: minmax(0, 430px) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+  @media (max-width: 960px) { .pos { grid-template-columns: minmax(0, 1fr); } }
+  .pos .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+  .pos form .field + .field, .pos form .row2, .pos form .seg { margin-top: 1rem; }
+  .pos .total-line { display: flex; justify-content: space-between; align-items: baseline; margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--muted); }
+  .pos .total-line strong { color: var(--text); font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .pos .big { width: 100%; margin-top: 1.1rem; padding: 0.95rem 1rem; font-size: 1.05rem; }
+  .inicio { max-width: 520px; margin: 1rem auto 0; text-align: center; }
+  .inicio .mark { width: 64px; height: 64px; margin: 0 auto 1rem; display: grid; place-items: center; border-radius: 20px; color: var(--primary); background: rgba(59, 130, 246, 0.14); }
+  .inicio .mark .ico { width: 30px; height: 30px; }
+  .inicio h2 { font-size: 1.35rem; letter-spacing: -0.01em; }
+  .inicio p { color: var(--muted); margin-top: 0.4rem; line-height: 1.5; }
+  .quienes { display: grid; gap: 0.5rem; margin: 1.3rem 0; text-align: left; }
+  .quienes label { display: flex; align-items: center; gap: 0.7rem; padding: 0.75rem 0.9rem; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface-2); font-weight: 600; cursor: pointer; }
+  .quienes label:has(input:checked) { border-color: var(--primary); background: rgba(59, 130, 246, 0.12); }
+  .quienes input { width: 18px; height: 18px; accent-color: var(--primary); }
+  .quienes-t { text-align: left; font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-top: 1.3rem; }
+  .terminar { display: inline; }
+  .scan-row { display: flex; gap: 0.5rem; }
+  .scan-row .input { flex: 1 1 auto; min-width: 0; }
+  .scan-row .btn { flex: none; }
+  #lectorCam { width: 100%; min-height: 240px; margin-top: 1rem; border-radius: 12px; overflow: hidden; background: #000; }
+  #lectorCam video { width: 100% !important; display: block; }
+</style>
+{% endblock %}
+
+{% block actions %}
+{% if jornada %}
+<form method="post" action="{% url 'jornada_terminar' %}" class="terminar" onsubmit="return confirm('¿Terminar la jornada? Después tendrás que iniciar otra para vender.');">
+  {% csrf_token %}
+  <button class="btn keep-label" type="submit"><span>Terminar jornada</span></button>
+</form>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+{% if not jornada %}
+<section class="panel inicio reveal" style="--i:1">
+  <div class="mark"><svg class="ico"><use href="#i-cart"/></svg></div>
+  <h2>Jornada no iniciada</h2>
+  <p>Inicia la jornada para registrar ventas. Marca a quienes atienden hoy.</p>
+  <form method="post" action="{% url 'jornada_iniciar' %}">
+    {% csrf_token %}
+    <div class="quienes-t">¿Quiénes trabajan hoy?</div>
+    <div class="quienes" style="margin-top:0.6rem">
+      {% for v in vendedores %}<label><input type="checkbox" name="vendedores" value="{{ v.pk }}">{% firstof v.first_name v.username %}</label>{% endfor %}
+    </div>
+    <button class="btn primary keep-label big" type="submit" style="width:100%;padding:0.95rem 1rem;font-size:1.05rem"><span>Iniciar jornada</span></button>
+  </form>
+</section>
+{% else %}
+<div class="pos">
+  <section class="panel reveal" style="--i:2">
+    <div class="panel-head"><div><h2>Nueva venta</h2></div></div>
+    <form method="post" action="{% url 'venta_crear' %}" id="formVenta" novalidate autocomplete="off">
+      {% csrf_token %}
+      {% if vendedores %}
+      <div class="field"><label for="vVendedor">Vendedor</label>
+        <select class="input" name="vendedor" id="vVendedor" required>
+          {% for v in vendedores %}<option value="{{ v.pk }}">{% firstof v.first_name v.username %}</option>{% endfor %}
+        </select></div>
+      {% endif %}
+      <div class="field"><label for="vCodigo">Escanea el producto</label>
+        <div class="scan-row">
+          <input class="input" type="text" id="vCodigo" data-url="{% url 'venta_codigo' %}" placeholder="Pasa el lector por el código de barras" autocomplete="off" inputmode="text" enterkeyhint="search">
+          <button class="btn keep-label" type="button" id="btnCamara" aria-label="Escanear con la cámara del teléfono">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span>Cámara</span>
+          </button>
+        </div>
+        <span class="hint" id="vCodigoMsg" role="status" aria-live="polite">Se llenan solos el producto y el precio. También puedes escribirlos a mano.</span></div>
+      <div class="field"><label for="vCliente">Cliente (opcional)</label><input class="input" type="text" name="cliente" id="vCliente" maxlength="120" placeholder="Cliente general"></div>
+      <input type="hidden" name="sku" id="vSku" value="">
+      <div class="field"><label for="vProducto">Producto o servicio</label><input class="input" type="text" name="producto" id="vProducto" maxlength="200" required placeholder="Ej. Vidrio templado iPhone 13"></div>
+      <div class="row2">
+        <div class="field"><label for="vPrecio">Precio (Bs)</label><input class="input" type="text" inputmode="decimal" name="precio" id="vPrecio" required placeholder="0.00"></div>
+        <div class="field"><label for="vDesc">Descuento (Bs)</label><input class="input" type="text" inputmode="decimal" name="descuento" id="vDesc" value="0"></div>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="Método de pago">
+        <label><input type="radio" name="metodo" value="EFECTIVO" checked>Efectivo</label>
+        <label><input type="radio" name="metodo" value="QR">QR</label>
+      </div>
+      <div class="total-line"><span>Total a cobrar</span><strong id="vTotal">Bs 0.00</strong></div>
+      <button class="btn primary keep-label big" type="submit" id="vEnviar"><svg class="ico"><use href="#i-check"/></svg><span>Confirmar venta</span></button>
+    </form>
+  </section>
+
+  <section class="panel reveal" style="--i:3">
+    <div class="panel-head"><div><h2>Últimas ventas</h2><p>De esta jornada</p></div>
+      <a class="btn keep-label" href="{% url 'ventas_historial' %}"><span>Ver historial</span></a></div>
+    {% if ultimas %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Producto</th><th>Pago</th><th class="num">Total</th><th><span style="position:absolute;left:-9999px">Acciones</span></th></tr></thead>
+        <tbody>
+          {% for v in ultimas %}
+          <tr>
+            <td><span class="name">{{ v.producto }}</span><span class="sub">{{ v.fecha|date:"H:i" }} · {{ v.vendedor_nombre }}</span></td>
+            <td><span class="badge {% if v.metodo == 'QR' %}qr{% else %}efectivo{% endif %}">{{ v.get_metodo_display }}</span></td>
+            <td class="num"><span class="money-in {% if v.devuelta %}dev{% endif %}">Bs {{ v.total|floatformat:"2g" }}</span></td>
+            <td>
+              {% if v.devuelta %}<span class="badge off">Devuelta</span>
+              {% else %}<div class="row-actions"><button class="act danger js-devolver" type="button" data-url="{% url 'venta_devolver' v.pk %}" data-producto="{{ v.producto }}" aria-label="Devolver {{ v.producto }}" title="Devolver"><svg class="ico"><use href="#i-undo"/></svg></button></div>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty static"><svg class="ico"><use href="#i-cart"/></svg><strong>Aún no hay ventas</strong><span>Las ventas que registres aparecerán aquí.</span></div>
+    {% endif %}
+  </section>
+</div>
+{% include "ventas/_devolver.html" %}
+
+<dialog id="dlgCamara" aria-labelledby="dlgCamaraTitulo">
+  <div class="dlg">
+    <h2 id="dlgCamaraTitulo">Escanear con la cámara</h2>
+    <p id="camMsg" role="status" aria-live="polite">Apunta al código de barras del producto.</p>
+    <div id="lectorCam"></div>
+    <div class="btns"><button class="btn keep-label" type="button" id="camCerrar"><span>Cancelar</span></button></div>
+  </div>
+</dialog>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    var f = document.getElementById('formVenta');
+    if (!f) return;
+    var precio = document.getElementById('vPrecio'), desc = document.getElementById('vDesc'), total = document.getElementById('vTotal');
+    function num(el) { var n = parseFloat(String(el.value).replace(',', '.')); return isNaN(n) ? 0 : n; }
+    function calcular() { total.textContent = 'Bs ' + Math.max(num(precio) - num(desc), 0).toFixed(2); }
+    precio.addEventListener('input', calcular); desc.addEventListener('input', calcular);
+    [precio, desc].forEach(function (el) { el.addEventListener('focus', function () { el.select(); }); });
+    f.addEventListener('submit', function () { var b = document.getElementById('vEnviar'); b.disabled = true; });
+
+    // Lector de código de barras: escribe el SKU y manda Enter; aquí se completa el producto y el precio.
+    var cod = document.getElementById('vCodigo'), msg = document.getElementById('vCodigoMsg'), prod = document.getElementById('vProducto');
+    var ayuda = msg.textContent, sku = document.getElementById('vSku');
+    prod.addEventListener('input', function () { sku.value = ''; });   // si lo corrigen a mano, ya no es el producto escaneado
+    function aviso(texto, error) { msg.textContent = texto; msg.style.color = error ? 'var(--danger)' : ''; }
+    function buscarCodigo(codigo) {
+      fetch(cod.dataset.url + '?codigo=' + encodeURIComponent(codigo), { headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !d.encontrado) { aviso('No hay un producto con el código ' + codigo + '. Escríbelo a mano.', true); cod.select(); return; }
+          prod.value = d.nombre; precio.value = d.precio; sku.value = d.sku || codigo; calcular();
+          aviso('✓ ' + d.nombre + ' · Bs ' + d.precio, false);
+          cod.value = ''; desc.focus(); desc.select();
+        })
+        .catch(function () { aviso('No se pudo buscar el producto. Revisa la conexión.', true); });
+    }
+    cod.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();                       // el lector manda Enter: que no envíe el formulario
+      var codigo = cod.value.trim();
+      if (codigo) buscarCodigo(codigo);
+    });
+
+    // Escaneo con la cámara del teléfono (la librería se descarga solo al usar el botón)
+    var dlg = document.getElementById('dlgCamara'), camMsg = document.getElementById('camMsg'), lector = null;
+    function cargarLector() {
+      return new Promise(function (ok, fallo) {
+        if (window.Html5Qrcode) return ok();
+        var s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
+        s.onload = ok; s.onerror = fallo; document.head.appendChild(s);
+      });
+    }
+    function detener() {
+      var l = lector; lector = null;
+      if (!l) return Promise.resolve();
+      return l.stop().catch(function () {}).then(function () { try { l.clear(); } catch (e) {} });
+    }
+    document.getElementById('btnCamara').addEventListener('click', function () {
+      camMsg.textContent = 'Abriendo la cámara…'; camMsg.style.color = '';
+      dlg.showModal();
+      cargarLector().then(function () {
+        var F = Html5QrcodeSupportedFormats;
+        lector = new Html5Qrcode('lectorCam', { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF, F.QR_CODE], verbose: false });
+        return lector.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: function (w) { return { width: Math.floor(w * 0.85), height: Math.floor(w * 0.45) }; } },
+          function (texto) {
+            detener().then(function () { dlg.close(); cod.value = texto; buscarCodigo(texto); });
+          },
+          function () {}
+        );
+      }).then(function () { camMsg.textContent = 'Apunta al código de barras del producto.'; })
+        .catch(function () { camMsg.textContent = 'No se pudo abrir la cámara. Revisa el permiso del navegador o escribe el código.'; camMsg.style.color = 'var(--danger)'; });
+    });
+    document.getElementById('camCerrar').addEventListener('click', function () { dlg.close(); });
+    dlg.addEventListener('close', detener);
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+    cod.addEventListener('input', function () { if (!cod.value) aviso(ayuda, false); });
+    if (window.matchMedia && matchMedia('(pointer: fine)').matches) cod.focus();
+  })();
+</script>
+{% endblock %}

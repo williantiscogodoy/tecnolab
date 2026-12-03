@@ -16,7 +16,7 @@
 {% include "usuarios/_tabs.html" %}
 
 <section class="panel reveal" style="--i:1">
-  <div class="panel-head"><div><h2>Personal del taller</h2><p>{{ usuarios|length }} cuenta{{ usuarios|length|pluralize }}. Los técnicos retiran piezas y registran reparaciones; los administradores ven todo.</p></div></div>
+  <div class="panel-head"><div><h2>Personal del taller</h2><p>{{ usuarios|length }} cuenta{{ usuarios|length|pluralize }}. Los técnicos retiran piezas y registran reparaciones; los administradores ven todo; los encargados de ventas solo usan el punto de venta.</p></div></div>
   <div class="table-wrap">
     <table>
       <thead>
@@ -66,6 +66,7 @@
       <div class="seg" role="radiogroup" aria-label="Rol">
         <label><input type="radio" name="rol" value="tecnico" checked>Técnico</label>
         <label><input type="radio" name="rol" value="admin">Administrador</label>
+        <label><input type="radio" name="rol" value="ventas">Encargado de ventas</label>
       </div>
     </div>
     <div class="btns">

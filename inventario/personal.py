@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from .roles import ADMIN, GRUPO_TECNICO, TECNICO, rol_de, solo_admin
+from .roles import ADMIN, GRUPO_TECNICO, GRUPO_VENTAS, TECNICO, VENTAS, rol_de, solo_admin
 
 User = get_user_model()
 
@@ -23,7 +23,7 @@ def _puede_gestionar(quien, objetivo):
 def _etiqueta_rol(u):
     if u.is_superuser:
         return "Superadministrador"
-    return {"admin": "Administrador", "tecnico": "Técnico"}.get(rol_de(u), "Sin rol")
+    return {"admin": "Administrador", "tecnico": "Técnico", "ventas": "Encargado de ventas"}.get(rol_de(u), "Sin rol")
 
 
 @solo_admin
@@ -40,7 +40,7 @@ class UsuarioNuevoForm(forms.Form):
     username = forms.CharField(max_length=150)
     nombre = forms.CharField(max_length=60, required=False)
     password = forms.CharField(strip=False)
-    rol = forms.ChoiceField(choices=[(TECNICO, "Técnico"), (ADMIN, "Administrador")])
+    rol = forms.ChoiceField(choices=[(TECNICO, "Técnico"), (ADMIN, "Administrador"), (VENTAS, "Encargado de ventas")])
 
     def clean_username(self):
         nombre = self.cleaned_data["username"].strip()
@@ -76,7 +76,11 @@ def personal_crear(request):
         if d["rol"] == TECNICO:
             grupo, _ = Group.objects.get_or_create(name=GRUPO_TECNICO)
             u.groups.add(grupo)
-    messages.success(request, f"Usuario “{u.username}” creado como {'administrador' if u.is_staff else 'técnico'}.")
+        elif d["rol"] == VENTAS:
+            grupo, _ = Group.objects.get_or_create(name=GRUPO_VENTAS)
+            u.groups.add(grupo)
+    nombre_rol = {ADMIN: "administrador", TECNICO: "técnico", VENTAS: "encargado de ventas"}[d["rol"]]
+    messages.success(request, f"Usuario “{u.username}” creado como {nombre_rol}.")
     return redirect("personal_lista")
 
 

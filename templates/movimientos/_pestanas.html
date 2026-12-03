@@ -1,4 +1,5 @@
   <nav class="tabs" aria-label="Qué ver">
     <a class="tab" href="{{ tab_inventario }}" {% if vista == 'inventario' %}aria-current="true"{% endif %}><svg class="ico"><use href="#i-box"/></svg>Inventario</a>
     <a class="tab" href="{{ tab_caja }}" {% if vista == 'caja' %}aria-current="true"{% endif %}><svg class="ico"><use href="#i-wallet"/></svg>Caja</a>
+    {% if es_admin %}<a class="tab" href="{% url 'ventas_lista' %}"><svg class="ico"><use href="#i-cart"/></svg>Ventas</a>{% endif %}
   </nav>

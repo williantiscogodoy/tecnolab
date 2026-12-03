@@ -271,6 +271,8 @@
       <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
       <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
       <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+      <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
     </defs>
   </svg>
 
@@ -282,7 +284,10 @@
     </div>
 
     <nav class="nav">
-      {% if not request.user.is_staff %}
+      {% if es_ventas %}
+      <a href="{% url 'ventas_panel' %}" {% if url == 'ventas_panel' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-cart"/></svg>Punto de venta</a>
+      <a href="{% url 'ventas_historial' %}" {% if url == 'ventas_historial' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-list"/></svg>Historial de ventas</a>
+      {% elif not request.user.is_staff %}
       <a href="{% url 'tecnico_panel' %}" {% if url|slice:':7' == 'tecnico' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-wrench"/></svg>Panel técnico</a>
       <a href="{% url 'reparacion_lista' %}" {% if url|slice:':10' == 'reparacion' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-phone"/></svg>Reparaciones</a>
       <a href="{% url 'movimiento_lista' %}" {% if url|slice:':10' == 'movimiento' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-swap"/></svg>Movimientos</a>
@@ -292,6 +297,7 @@
       <a href="{% url 'producto_lista' %}" {% if url|slice:':8' == 'producto' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-box"/></svg>Productos</a>
       <a href="{% url 'categoria_lista' %}" {% if url|slice:':9' == 'categoria' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-tag"/></svg>Categorías</a>
       <a href="{% url 'movimiento_lista' %}" {% if url|slice:':10' == 'movimiento' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-swap"/></svg>Movimientos</a>
+      <a href="{% url 'ventas_lista' %}" {% if url|slice:':6' == 'ventas' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-cart"/></svg>Ventas</a>
       <a href="{% url 'reposicion_lista' %}" {% if url|slice:':10' == 'reposicion' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-list"/></svg>Reposición</a>
       <a href="{% url 'tecnico_panel' %}" {% if url|slice:':7' == 'tecnico' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-wrench"/></svg>Panel técnico</a>
       <a href="{% url 'reparacion_lista' %}" {% if url|slice:':10' == 'reparacion' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-phone"/></svg>Reparaciones</a>
@@ -306,7 +312,7 @@
         <div class="avatar" aria-hidden="true">{{ request.user.get_username|first|upper }}</div>
         <div class="me-info">
           <strong>{{ request.user.get_username }}</strong>
-          <small>{% if request.user.is_superuser %}Superadministrador{% elif request.user.is_staff %}Administrador{% else %}Técnico{% endif %}</small>
+          <small>{% if request.user.is_superuser %}Superadministrador{% elif request.user.is_staff %}Administrador{% elif es_ventas %}Encargado de ventas{% else %}Técnico{% endif %}</small>
         </div>
       </div>
       <form method="post" action="{% url 'logout' %}">

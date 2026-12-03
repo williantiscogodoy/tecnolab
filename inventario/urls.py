@@ -1,7 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import clientes, personal, reparaciones, reposicion, tecnico, views
+from . import clientes, personal, reparaciones, reposicion, tecnico, ventas, views
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
@@ -73,4 +73,15 @@ urlpatterns = [
     # Movimientos
     path("movimientos/", views.movimiento_lista, name="movimiento_lista"),
     path("movimientos/nuevo/", views.movimiento_crear, name="movimiento_crear"),
+
+    # Ventas de mostrador: panel del encargado de ventas y listado general del administrador
+    path("ventas/", ventas.ventas_panel, name="ventas_panel"),
+    path("ventas/jornada/iniciar/", ventas.jornada_iniciar, name="jornada_iniciar"),
+    path("ventas/jornada/terminar/", ventas.jornada_terminar, name="jornada_terminar"),
+    path("ventas/vender/", ventas.venta_crear, name="venta_crear"),
+    path("ventas/codigo/", ventas.producto_por_codigo, name="venta_codigo"),
+    path("ventas/historial/", ventas.ventas_historial, name="ventas_historial"),
+    path("ventas/<int:pk>/devolver/", ventas.venta_devolver, name="venta_devolver"),
+    path("ventas/todas/", ventas.ventas_lista, name="ventas_lista"),
+    path("ventas/todas/word/", ventas.ventas_word, name="ventas_word"),
 ]

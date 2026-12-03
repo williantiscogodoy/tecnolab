@@ -17,7 +17,7 @@ from .forms import CategoriaForm, MovimientoForm, ProductoForm
 from .clientes import deudas_por_cliente
 from .busqueda import buscar
 from .models import CajaMovimiento, Categoria, Movimiento, Producto, Reparacion
-from .roles import ADMIN, TECNICO, admin_o_tecnico, rol_de
+from .roles import ADMIN, TECNICO, VENTAS, admin_o_tecnico, rol_de
 from .roles import solo_admin as staff_required
 
 
@@ -30,6 +30,8 @@ def inicio(request):
         return redirect("dashboard")
     if rol == TECNICO:
         return redirect("tecnico_panel")
+    if rol == VENTAS:
+        return redirect("ventas_panel")
     raise PermissionDenied
 
 
@@ -38,6 +40,8 @@ def dashboard(request):
     rol = rol_de(request.user)
     if rol == TECNICO:
         return redirect("tecnico_panel")
+    if rol == VENTAS:
+        return redirect("ventas_panel")
     if rol != ADMIN:
         raise PermissionDenied
 

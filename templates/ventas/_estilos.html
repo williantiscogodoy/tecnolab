@@ -1,0 +1,13 @@
+{% include "usuarios/_estilos.html" %}
+<style>
+  .toolbar select.input { width: auto; flex: 0 1 170px; }
+  .toolbar .date-f { display: grid; gap: 0.25rem; flex: 0 1 150px; }
+  .toolbar .date-f label { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+  .toolbar input[type="date"] { color-scheme: dark; }
+  :root[data-theme="light"] .toolbar input[type="date"] { color-scheme: light; }
+  .money-in { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .money-in.dev { text-decoration: line-through; color: var(--muted); font-weight: 600; }
+  .btn[aria-disabled="true"] { opacity: 0.4; pointer-events: none; }
+  textarea.input { resize: vertical; min-height: 5rem; }
+  .motivo { color: var(--muted); font-size: 0.8rem; max-width: 260px; }
+</style>

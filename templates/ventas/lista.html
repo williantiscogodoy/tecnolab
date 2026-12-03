@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}{% if es_admin %}Ventas{% else %}Historial de ventas{% endif %}{% endblock %}
+{% block page_title %}{% if es_admin %}Ventas{% else %}Historial de ventas{% endif %}{% endblock %}
+{% block page_sub %}<span class="date">{% if es_admin %}Todo lo que venden los encargados de ventas{% else %}Las ventas de tu cuenta{% endif %}</span>{% endblock %}
+
+{% block extra_head %}{% include "ventas/_estilos.html" %}{% endblock %}
+
+{% block actions %}
+{% if not es_admin %}
+<a class="btn primary keep-label" href="{% url 'ventas_panel' %}"><svg class="ico"><use href="#i-cart"/></svg><span>Punto de venta</span></a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+{% if es_admin %}
+<nav class="tabs" aria-label="Qué ver">
+  <a class="tab" href="{% url 'movimiento_lista' %}"><svg class="ico"><use href="#i-box"/></svg>Inventario</a>
+  <a class="tab" href="{% url 'movimiento_lista' %}?vista=caja"><svg class="ico"><use href="#i-wallet"/></svg>Caja</a>
+  <a class="tab" href="{% url 'ventas_lista' %}" aria-current="true"><svg class="ico"><use href="#i-cart"/></svg>Ventas</a>
+</nav>
+{% endif %}
+
+{% if es_admin %}<div id="resumen">{% include "ventas/_resumen.html" %}</div>{% endif %}
+
+<section class="panel reveal" style="--i:2">
+  <form method="get" class="toolbar" id="filtros" role="search">
+    <div class="search"><svg class="ico"><use href="#i-search"/></svg><input class="input" type="search" name="q" id="q" value="{{ q }}" placeholder="Buscar producto, SKU, cliente o vendedor" autocomplete="off" aria-label="Buscar"></div>
+    {% if es_admin %}
+    <select class="input" name="vendedor" aria-label="Vendedor">
+      <option value="">Todos los vendedores</option>
+      {% for v in vendedores %}<option value="{{ v.pk }}" {% if vendedor_sel == v.pk|stringformat:"s" %}selected{% endif %}>{% firstof v.first_name v.username %}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <select class="input" name="metodo" aria-label="Método de pago">
+      <option value="">Efectivo y QR</option>
+      <option value="EFECTIVO" {% if metodo_sel == 'EFECTIVO' %}selected{% endif %}>Solo efectivo</option>
+      <option value="QR" {% if metodo_sel == 'QR' %}selected{% endif %}>Solo QR</option>
+    </select>
+    <select class="input" name="estado" aria-label="Estado">
+      <option value="">Todas</option>
+      <option value="vigentes" {% if estado_sel == 'vigentes' %}selected{% endif %}>Sin devolver</option>
+      <option value="devueltas" {% if estado_sel == 'devueltas' %}selected{% endif %}>Devueltas</option>
+    </select>
+    <div class="date-f"><label for="fDesde">Desde</label><input class="input" type="date" name="desde" id="fDesde" value="{{ desde }}"></div>
+    <div class="date-f"><label for="fHasta">Hasta</label><input class="input" type="date" name="hasta" id="fHasta" value="{{ hasta }}"></div>
+    <button class="btn keep-label" type="submit"><span>Filtrar</span></button>
+    <span id="acciones">{% include "ventas/_acciones.html" %}</span>
+  </form>
+
+
+  <div id="resultados">{% include "ventas/_resultados.html" %}</div>
+</section>
+
+{% include "ventas/_devolver.html" %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Filtros en vivo: escribir, elegir vendedor/pago/estado o cambiar fechas actualiza al instante
+  (function () {
+    var r = { acciones: document.getElementById('acciones'), resultados: document.getElementById('resultados') };
+    var res = document.getElementById('resumen');
+    if (res) r.resumen = res;
+    TL.vivo({ input: document.getElementById('q'), regiones: r });
+  })();
+</script>
+{% endblock %}

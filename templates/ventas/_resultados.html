@@ -1,0 +1,43 @@
+{% if page_obj %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Fecha</th><th>Producto</th><th class="hide-md">Vendedor</th><th>Pago</th><th class="num">Total</th><th>Estado</th><th><span style="position:absolute;left:-9999px">Acciones</span></th></tr>
+    </thead>
+    <tbody>
+      {% for v in page_obj %}
+      <tr>
+        <td style="white-space:nowrap">{{ v.fecha|date:"d/m/Y" }}<span class="sub">{{ v.fecha|date:"H:i" }}</span></td>
+        <td><span class="name">{{ v.producto }}</span><span class="sub">{% if v.sku %}SKU {{ v.sku }} · {% endif %}{{ v.cliente|default:"Cliente general" }}{% if v.descuento %} · desc. Bs {{ v.descuento|floatformat:"2g" }}{% endif %}</span></td>
+        <td class="hide-md">{{ v.vendedor_nombre }}{% if es_admin and v.usuario %}<span class="sub">Cuenta: {{ v.usuario.get_username }}</span>{% endif %}</td>
+        <td><span class="badge {% if v.metodo == 'QR' %}qr{% else %}efectivo{% endif %}">{{ v.get_metodo_display }}</span></td>
+        <td class="num"><span class="money-in {% if v.devuelta %}dev{% endif %}">Bs {{ v.total|floatformat:"2g" }}</span></td>
+        <td>
+          {% if v.devuelta %}
+          <span class="badge out">Devuelta</span>
+          <span class="motivo" style="display:block">{{ v.motivo_devolucion }}{% if es_admin and v.devuelta_por %} · {{ v.devuelta_por.get_username }}{% endif %}</span>
+          {% else %}<span class="badge in">Vendida</span>{% endif %}
+        </td>
+        <td>
+          {% if not v.devuelta %}
+          <div class="row-actions"><button class="act danger js-devolver" type="button" data-url="{% url 'venta_devolver' v.pk %}" data-producto="{{ v.producto }}" aria-label="Devolver {{ v.producto }}" title="Devolver"><svg class="ico"><use href="#i-undo"/></svg></button></div>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="pager">
+  <span>Mostrando {{ page_obj.start_index }}–{{ page_obj.end_index }} de {{ page_obj.paginator.count }}</span>
+  {% if page_obj.paginator.num_pages > 1 %}
+  <div class="btns">
+    <a class="btn keep-label" data-vivo href="?{% if qs %}{{ qs }}&{% endif %}page={% if page_obj.has_previous %}{{ page_obj.previous_page_number }}{% else %}1{% endif %}" {% if not page_obj.has_previous %}aria-disabled="true" tabindex="-1"{% endif %}>Anterior</a>
+    <a class="btn keep-label" data-vivo href="?{% if qs %}{{ qs }}&{% endif %}page={% if page_obj.has_next %}{{ page_obj.next_page_number }}{% else %}{{ page_obj.number }}{% endif %}" {% if not page_obj.has_next %}aria-disabled="true" tabindex="-1"{% endif %}>Siguiente</a>
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<div class="empty static"><svg class="ico"><use href="#i-cart"/></svg><strong>{% if hay_filtros %}Sin resultados{% else %}Aún no hay ventas{% endif %}</strong><span>{% if hay_filtros %}Prueba con otros filtros.{% else %}Cuando se registren ventas aparecerán aquí.{% endif %}</span></div>
+{% endif %}

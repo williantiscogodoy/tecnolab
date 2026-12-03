@@ -1,0 +1,35 @@
+{# Diálogo para devolver una venta con su motivo. Se abre con cualquier botón .js-devolver (data-url, data-producto). #}
+<dialog id="dlgDevolver" aria-labelledby="dlgDevolverTitulo">
+  <form method="post" class="dlg" id="formDevolver" novalidate autocomplete="off">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <h2 id="dlgDevolverTitulo">Devolver venta</h2>
+    <p>Se devolverá <strong id="devProducto"></strong>. El dinero sale de la caja y la venta queda marcada como devuelta.</p>
+    <div class="field"><label for="devMotivo">Motivo de la devolución</label>
+      <textarea class="input" name="motivo" id="devMotivo" rows="3" maxlength="250" required placeholder="Ej. Falla de fábrica, cambio por otro"></textarea>
+    </div>
+    <div class="btns">
+      <button class="btn keep-label" type="button" data-cerrar>Cancelar</button>
+      <button class="btn danger keep-label" type="submit"><span>Confirmar devolución</span></button>
+    </div>
+  </form>
+</dialog>
+<script>
+  (function () {
+    var d = document.getElementById('dlgDevolver'), f = document.getElementById('formDevolver');
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('.js-devolver');
+      if (!b) return;
+      f.action = b.dataset.url;
+      f.elements.next.value = location.pathname + location.search;   // vuelve a lo que se estaba viendo
+      document.getElementById('devProducto').textContent = b.dataset.producto;
+      document.getElementById('devMotivo').value = '';
+      d.showModal(); document.getElementById('devMotivo').focus();
+    });
+    d.querySelectorAll('[data-cerrar]').forEach(function (b) { b.addEventListener('click', function () { d.close(); }); });
+    d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+    f.addEventListener('submit', function (e) {
+      if (!document.getElementById('devMotivo').value.trim()) { e.preventDefault(); document.getElementById('devMotivo').focus(); }
+    });
+  })();
+</script>

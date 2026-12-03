@@ -332,7 +332,8 @@ class CajaMovimiento(models.Model):
     REPARACION = "REPARACION"
     VENTA = "VENTA"
     ABONO = "ABONO"   # pago (total o parcial) de una deuda por fiado
-    ORIGENES = [(REPARACION, "Reparación"), (VENTA, "Venta"), (ABONO, "Pago de deuda")]
+    MOSTRADOR = "MOSTRADOR"   # venta registrada por el encargado de ventas en el punto de venta
+    ORIGENES = [(REPARACION, "Reparación"), (VENTA, "Venta"), (ABONO, "Pago de deuda"), (MOSTRADOR, "Venta de mostrador")]
 
     caja = models.CharField(max_length=10, choices=CAJAS)
     metodo = models.CharField(max_length=10, choices=METODOS, default=EFECTIVO)
@@ -436,3 +437,50 @@ class ReposicionItem(models.Model):
         if self.cantidad_recibida is None:
             return None
         return self.cantidad_recibida - self.cantidad_pedida
+
+
+class Jornada(models.Model):
+    """Turno de venta: lo abre la cuenta del celular y se cierra al terminar el día. `vendedores`: cuentas de personal que atienden."""
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="jornadas")
+    vendedores = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="jornadas_como_vendedor")
+    inicio = models.DateTimeField(default=timezone.now)
+    fin = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-inicio"]
+
+    def __str__(self):
+        return f"Jornada {self.inicio:%d/%m/%Y %H:%M}"
+
+
+class VentaMostrador(models.Model):
+    """Una venta hecha en el punto de venta. Su dinero entra a la caja de productos; si se devuelve, sale de ahí."""
+    EFECTIVO = "EFECTIVO"
+    QR = "QR"
+    METODOS = [(EFECTIVO, "Efectivo"), (QR, "QR")]
+
+    jornada = models.ForeignKey(Jornada, null=True, blank=True, on_delete=models.SET_NULL, related_name="ventas")
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="ventas_mostrador")
+    vendedor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="ventas_como_vendedor")
+    vendedor_nombre = models.CharField(max_length=80)
+    cliente = models.CharField(max_length=120, blank=True)
+    producto = models.CharField("producto o servicio", max_length=200)
+    sku = models.CharField("SKU", max_length=50, blank=True)   # solo si se vendió escaneando el código
+    precio = models.DecimalField(max_digits=10, decimal_places=2)
+    descuento = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    total = models.DecimalField(max_digits=10, decimal_places=2)
+    metodo = models.CharField(max_length=10, choices=METODOS)
+    fecha = models.DateTimeField(default=timezone.now)
+    caja_mov = models.OneToOneField(CajaMovimiento, null=True, blank=True, on_delete=models.SET_NULL, related_name="venta_mostrador")
+
+    devuelta = models.BooleanField(default=False)
+    devuelta_en = models.DateTimeField(null=True, blank=True)
+    devuelta_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="devoluciones_mostrador")
+    motivo_devolucion = models.CharField(max_length=250, blank=True)
+
+    class Meta:
+        ordering = ["-fecha", "-pk"]
+        indexes = [models.Index(fields=["fecha"])]
+
+    def __str__(self):
+        return f"{self.producto} · Bs {self.total}"
