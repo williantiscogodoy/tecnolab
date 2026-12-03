@@ -6,18 +6,22 @@ Quién puede qué:
 - El técnico solo pide productos de categorías técnicas y no ve el precio de compra.
 - Solo el administrador revisa la llegada y confirma (eso suma stock).
 """
+import datetime
+
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, F, IntegerField, Q, Sum, Value
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.timezone import localtime
 from django.views.decorators.http import require_POST
 
 from .busqueda import buscar
+from .documentos import DOCX_MIME, clave_natural, lista_reposicion_docx
 from .models import Movimiento, Producto, Reposicion, ReposicionItem
 from .roles import ADMIN, admin_o_tecnico, rol_de, solo_admin
 
@@ -347,3 +351,27 @@ def reposicion_recibir(request, pk):
         messages.warning(request, "La lista está vacía: agrega productos antes de recibirla.")
         return _volver(lista)
     return render(request, "reposicion/recibir.html", {"lista": lista, "filas": _filas_recepcion(items)})
+
+
+@admin_o_tecnico
+def reposicion_word(request, pk):
+    """Descarga la lista en un Word ordenado: solo el nombre de cada pantalla y cuántas se pidieron."""
+    lista = get_object_or_404(Reposicion.objects.select_related("creado_por"), pk=pk)
+    items = list(lista.items.select_related("producto"))
+    if not items:
+        messages.warning(request, "La lista está vacía: agrega productos antes de crear el Word.")
+        return _volver(lista)
+    items.sort(key=lambda it: clave_natural(it.producto.nombre))
+
+    contenido = lista_reposicion_docx(
+        numero=lista.pk,
+        estado=lista.get_estado_display(),
+        creada_por=lista.creado_por.get_username() if lista.creado_por else "",
+        creada_en=localtime(lista.creado_en).strftime("%d/%m/%Y %H:%M"),
+        items=[(it.producto.nombre, it.cantidad_pedida) for it in items],
+        generado=localtime().strftime("%d/%m/%Y %H:%M"),
+        creada_iso=lista.creado_en.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    )
+    respuesta = HttpResponse(contenido, content_type=DOCX_MIME)
+    respuesta["Content-Disposition"] = f'attachment; filename="Lista-de-reposicion-{lista.pk}.docx"'
+    return respuesta
