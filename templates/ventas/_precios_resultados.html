@@ -1,0 +1,40 @@
+{% if page_obj %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Pantalla</th><th class="hide-md">Categoría</th><th class="num">Precio</th><th>Disponibilidad</th><th><span style="position:absolute;left:-9999px">Acciones</span></th></tr>
+    </thead>
+    <tbody>
+      {% for p in page_obj %}
+      <tr>
+        <td>
+          <div class="cell-prod">
+            {% if p.portada_url %}<img class="thumb" src="{{ p.portada_url }}" alt="" loading="lazy">
+            {% else %}<div class="thumb ph" aria-hidden="true"><svg class="ico"><use href="#i-image"/></svg></div>{% endif %}
+            <div style="min-width:0"><span class="name">{{ p.nombre }}</span><span class="sub">{% if p.sku %}SKU {{ p.sku }}{% else %}Sin SKU{% endif %}</span></div>
+          </div>
+        </td>
+        <td class="hide-md">{{ p.categoria.nombre }}</td>
+        <td class="num"><span class="precio">Bs {{ p.precio_venta|floatformat:"2g" }}</span></td>
+        <td>{% if p.stock > 0 %}<span class="badge in">Disponible</span>{% else %}<span class="badge out">Agotado</span>{% endif %}</td>
+        <td><button class="btn primary keep-label js-retirar" type="button" data-url="{% url 'ventas_retirar' p.pk %}" data-nombre="{{ p.nombre }}" data-stock="{{ p.stock }}" data-precio="{{ p.precio_venta|stringformat:'.2f' }}" {% if p.stock == 0 or not jornada %}disabled{% endif %}><svg class="ico"><use href="#i-swap"/></svg><span>Retirar</span></button></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="pager">
+  <span>Mostrando {{ page_obj.start_index }}–{{ page_obj.end_index }} de {{ page_obj.paginator.count }}</span>
+  {% if page_obj.paginator.num_pages > 1 %}
+  <div class="btns">
+    <a class="btn keep-label" data-vivo href="?{% if qs %}{{ qs }}&{% endif %}page={% if page_obj.has_previous %}{{ page_obj.previous_page_number }}{% else %}1{% endif %}" {% if not page_obj.has_previous %}aria-disabled="true" tabindex="-1"{% endif %}>Anterior</a>
+    <a class="btn keep-label" data-vivo href="?{% if qs %}{{ qs }}&{% endif %}page={% if page_obj.has_next %}{{ page_obj.next_page_number }}{% else %}{{ page_obj.number }}{% endif %}" {% if not page_obj.has_next %}aria-disabled="true" tabindex="-1"{% endif %}>Siguiente</a>
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<div class="empty static"><svg class="ico"><use href="#i-search"/></svg>
+  <strong>{% if hay_filtros %}No encontramos esa pantalla{% else %}Aún no hay pantallas{% endif %}</strong>
+  <span>{% if hay_filtros %}Prueba con otro nombre, modelo o SKU.{% endif %}</span></div>
+{% endif %}

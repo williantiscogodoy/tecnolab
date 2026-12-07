@@ -1,0 +1,220 @@
+{# Retirar pieza (encargado de ventas): sale del inventario y queda como venta a un cliente registrado, a nombre de un encargado. #}
+<style>
+  #dlgRetirar { width: min(520px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; }
+  #dlgRetirar .field { display: grid; gap: 0.4rem; }
+  .r-precios { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+  .r-precios div { padding: 0.6rem 0.85rem; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); }
+  .r-precios small { display: block; color: var(--muted); font-size: 0.76rem; }
+  .r-precios strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+  .r-fila { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 0.9rem; align-items: start; }
+  .r-fila .stepper { grid-template-columns: 42px 1fr 42px; }
+  .r-fila .stepper input { font-size: 1.15rem; min-width: 0; }
+  .r-total { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: baseline; padding: 0.7rem 0.9rem; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); font-size: 0.88rem; color: var(--muted); }
+  .r-total strong { color: var(--text); font-size: 1.15rem; font-variant-numeric: tabular-nums; margin-left: 0.3rem; }
+  .r-total .pos { color: var(--ok); font-weight: 600; }
+  .r-total .neg { color: var(--danger); font-weight: 600; }
+  .r-aviso { color: var(--warn); font-size: 0.84rem; line-height: 1.4; margin-top: -0.4rem; }
+  .r-sel { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.8rem; border-radius: 12px; border: 1.5px solid rgba(59, 130, 246, 0.5); background: rgba(59, 130, 246, 0.08); }
+  .r-av { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 0.85rem; color: #fff; background: linear-gradient(135deg, #3b82f6, #22d3ee); }
+  .r-txt { display: grid; min-width: 0; flex: 1; }
+  .r-txt strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .r-txt small { color: var(--muted); font-size: 0.78rem; }
+  .r-txt small.debe { color: var(--danger); font-weight: 600; }
+  .r-link { align-self: flex-start; border: 0; background: none; padding: 0.2rem 0; color: var(--primary); font-weight: 600; font-size: 0.86rem; }
+  .r-link:hover { text-decoration: underline; }
+  .r-sel .r-link { align-self: center; }
+  #cBuscar { display: grid; gap: 0.5rem; }
+  .r-res { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; max-height: 190px; overflow-y: auto; }
+  .r-res button { width: 100%; display: flex; align-items: center; gap: 0.7rem; padding: 0.45rem 0.55rem; border-radius: 11px; border: 1px solid transparent; background: transparent; text-align: left; }
+  .r-res button:hover, .r-res button:focus-visible { background: var(--hover); border-color: var(--border); }
+  .r-res .r-av { width: 30px; height: 30px; font-size: 0.8rem; }
+  .r-vacio { color: var(--muted); font-size: 0.86rem; padding: 0.2rem 0.1rem; }
+  .r-nuevo { display: grid; gap: 0.5rem; padding: 0.8rem; border-radius: 12px; border: 1px dashed var(--border); }
+  .r-nuevo[hidden], #cSel[hidden], #cBuscar[hidden], .r-err[hidden], .r-aviso[hidden] { display: none; }
+  .r-err { color: var(--danger); font-size: 0.84rem; font-weight: 600; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.4rem; padding: 0.3rem; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+  .seg label { position: relative; display: grid; place-items: center; padding: 0.55rem 0.4rem; border-radius: 9px; font-size: 0.9rem; font-weight: 600; color: var(--muted); cursor: pointer; transition: background-color 0.2s, color 0.2s; }
+  .seg input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+  .seg label:has(input:checked) { background: var(--primary); color: #fff; }
+  .seg label:has(input[value="FIADO"]:checked) { background: var(--danger); }
+  .seg label:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+  @media (max-width: 520px) { .r-fila { grid-template-columns: minmax(0, 1fr); } }
+  .stepper { display: grid; grid-template-columns: 52px 1fr 52px; gap: 0.5rem; }
+  .stepper button { border: 1px solid var(--border); background: var(--surface-2); border-radius: 12px; display: grid; place-items: center; transition: background-color 0.2s; }
+  .stepper button:hover { background: var(--hover); }
+  .stepper input { text-align: center; font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+  .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .r-sel[hidden] { display: none; }
+</style>
+
+<dialog id="dlgRetirar" aria-labelledby="rTitulo" data-buscar="{% url 'clientes_buscar' %}" data-rapido="{% url 'clientes_rapido' %}">
+  <form method="post" class="dlg" id="formRetirar" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" id="rNext" value="">
+    <input type="hidden" name="cliente" id="rCliente" value="">
+    <div>
+      <h2 id="rTitulo">Retirar pieza</h2>
+      <p class="who"><strong id="rNombre"></strong> · <span id="rStock"></span> disponible(s)</p>
+    </div>
+
+    {% if vendedores %}
+    <div class="field">
+      <label for="rVendedor">Encargado de ventas</label>
+      <select class="input" name="vendedor" id="rVendedor" required>
+        {% for v in vendedores %}<option value="{{ v.pk }}">{% firstof v.first_name v.username %}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+
+    <div class="field">
+      <label for="cQ">Cliente</label>
+      <div class="r-sel" id="cSel" hidden>
+        <span class="r-av" id="cSelAv" aria-hidden="true"></span>
+        <span class="r-txt"><strong id="cSelNombre"></strong><small id="cSelDatos"></small></span>
+        <button type="button" class="r-link" id="cCambiar">Cambiar</button>
+      </div>
+      <div id="cBuscar">
+        <input class="input" type="search" id="cQ" placeholder="Busca por nombre o teléfono" autocomplete="off">
+        <ul class="r-res" id="cRes"></ul>
+        <button type="button" class="r-link" id="cNuevoBtn">+ Nuevo cliente</button>
+        <div class="r-nuevo" id="cNuevo" hidden>
+          <input class="input" type="text" id="cNuevoNombre" placeholder="Nombre del cliente" maxlength="120" autocomplete="off" aria-label="Nombre del cliente nuevo">
+          <input class="input" type="tel" id="cNuevoTel" placeholder="Teléfono (opcional)" maxlength="30" inputmode="tel" autocomplete="off" aria-label="Teléfono del cliente nuevo">
+          <button type="button" class="btn keep-label" id="cNuevoGuardar"><span>Guardar y elegir</span></button>
+        </div>
+      </div>
+      <span class="r-err" id="cErr" role="alert" hidden></span>
+    </div>
+
+    <div class="r-fila">
+      <div class="field">
+        <label for="rCantidad">Cantidad</label>
+        <div class="stepper">
+          <button type="button" id="rMenos" aria-label="Quitar una unidad"><svg class="ico"><use href="#i-minus"/></svg></button>
+          <input class="input" type="number" name="cantidad" id="rCantidad" min="1" value="1" inputmode="numeric" required>
+          <button type="button" id="rMas" aria-label="Agregar una unidad"><svg class="ico"><use href="#i-plus"/></svg></button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="rPrecio">Precio de cada una</label>
+        <div class="input-affix"><span>Bs</span><input class="input" type="number" name="precio" id="rPrecio" min="0" step="0.01" inputmode="decimal" required></div>
+      </div>
+    </div>
+    <div class="r-total" aria-live="polite"><span>Total <strong id="rTotal">—</strong></span></div>
+
+    <div class="field">
+      <label>Forma de pago</label>
+      <div class="seg" role="radiogroup" aria-label="Forma de pago">
+        <label><input type="radio" name="metodo" value="EFECTIVO" checked>Efectivo</label>
+        <label><input type="radio" name="metodo" value="QR">QR</label>
+        <label><input type="radio" name="metodo" value="FIADO">Fiado</label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="rNota">Nota (opcional)</label>
+      <input class="input" type="text" name="nota" id="rNota" maxlength="150" placeholder="Ej. Cambio de pantalla, equipo de Juan Pérez" autocomplete="off">
+    </div>
+
+    <div class="btns">
+      <button class="btn keep-label" type="button" id="rCancelar">Cancelar</button>
+      <button class="btn primary keep-label" type="submit" id="rConfirmar"><svg class="ico"><use href="#i-check"/></svg><span>Confirmar retiro</span></button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+  (function () {
+    var d = document.getElementById('dlgRetirar'), f = document.getElementById('formRetirar');
+    function $(id) { return document.getElementById(id); }
+    var cant = $('rCantidad'), precio = $('rPrecio'), q = $('cQ'), res = $('cRes'), err = $('cErr'), stock = 0, seq = 0, timer = null;
+    function dinero(n) { return Number(n).toFixed(2); }
+    function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+    function inicial(n) { return (n || '?').trim().charAt(0).toUpperCase(); }
+    function aviso(t) { err.hidden = !t; err.textContent = t || ''; }
+
+    function total() {
+      var c = parseInt(cant.value, 10), p = parseFloat(precio.value);
+      $('rTotal').textContent = (c > 0 && p >= 0) ? 'Bs ' + dinero(c * p) : '—';
+    }
+    function fijarCantidad(n) { n = Math.max(1, Math.min(n || 1, stock || 1)); cant.value = n; total(); }
+    $('rMenos').addEventListener('click', function () { fijarCantidad((parseInt(cant.value, 10) || 1) - 1); });
+    $('rMas').addEventListener('click', function () { fijarCantidad((parseInt(cant.value, 10) || 1) + 1); });
+    cant.addEventListener('input', total); precio.addEventListener('input', total);
+
+    /* ---- Cliente: buscar, elegir o crear al momento ---- */
+    function datos(c) { return [c.telefono, c.deuda > 0 ? 'Debe Bs ' + dinero(c.deuda) : ''].filter(Boolean).join(' · ') || 'Sin teléfono'; }
+    function elegir(c) {
+      $('rCliente').value = c.id; $('cSelAv').textContent = inicial(c.nombre); $('cSelNombre').textContent = c.nombre;
+      var s = $('cSelDatos'); s.textContent = datos(c); s.className = c.deuda > 0 ? 'debe' : '';
+      $('cSel').hidden = false; $('cBuscar').hidden = true; aviso('');
+    }
+    function reiniciar() {
+      $('rCliente').value = ''; $('cSel').hidden = true; $('cBuscar').hidden = false;
+      $('cNuevo').hidden = true; q.value = ''; res.innerHTML = ''; aviso('');
+    }
+    function pintar(lista) {
+      res.innerHTML = '';
+      if (!lista.length) { res.appendChild(el('li', 'r-vacio', 'No hay clientes con ese nombre. Puedes crear uno nuevo.')); return; }
+      lista.forEach(function (c) {
+        var li = el('li'), b = el('button'); b.type = 'button';
+        b.appendChild(el('span', 'r-av', inicial(c.nombre)));
+        var t = el('span', 'r-txt'); t.appendChild(el('strong', null, c.nombre)); t.appendChild(el('small', c.deuda > 0 ? 'debe' : null, datos(c)));
+        b.appendChild(t); b.addEventListener('click', function () { elegir(c); });
+        li.appendChild(b); res.appendChild(li);
+      });
+    }
+    function buscarClientes() {
+      var yo = ++seq;
+      fetch(d.dataset.buscar + '?q=' + encodeURIComponent(q.value.trim()), { headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin' })
+        .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+        .then(function (j) { if (yo === seq) pintar(j.resultados || []); })
+        .catch(function () { if (yo === seq) aviso('No se pudo buscar clientes. Inténtalo de nuevo.'); });
+    }
+    q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(buscarClientes, 220); });
+    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+    $('cCambiar').addEventListener('click', function () { reiniciar(); buscarClientes(); q.focus(); });
+    $('cNuevoBtn').addEventListener('click', function () {
+      var abrir = $('cNuevo').hidden; $('cNuevo').hidden = !abrir;
+      if (abrir) { $('cNuevoNombre').value = q.value.trim(); $('cNuevoTel').value = ''; $('cNuevoNombre').focus(); }
+    });
+    function guardarNuevo() {
+      var b = $('cNuevoGuardar'); b.disabled = true;
+      var token = f.querySelector('[name="csrfmiddlewaretoken"]').value;
+      fetch(d.dataset.rapido, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'X-CSRFToken': token, 'X-Requested-With': 'fetch', 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ nombre: $('cNuevoNombre').value, telefono: $('cNuevoTel').value }).toString()
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) throw new Error(j.error || 'No se pudo crear el cliente.');
+          elegir(j);
+        });
+      }).catch(function (e) { aviso(e.message); }).then(function () { b.disabled = false; });
+    }
+    $('cNuevoGuardar').addEventListener('click', guardarNuevo);
+    ['cNuevoNombre', 'cNuevoTel'].forEach(function (id) {
+      $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); guardarNuevo(); } });
+    });
+
+    /* ---- Abrir / cerrar / enviar ---- */
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('.js-retirar');
+      if (!b || b.disabled) return;
+      f.action = b.dataset.url;
+      $('rNext').value = location.pathname + location.search;
+      $('rNombre').textContent = b.dataset.nombre; $('rStock').textContent = b.dataset.stock;
+      stock = parseInt(b.dataset.stock, 10) || 0;
+      precio.value = b.dataset.precio; cant.value = 1; cant.max = stock;
+      f.querySelector('input[name="metodo"][value="EFECTIVO"]').checked = true; $('rNota').value = '';
+      reiniciar(); total(); d.showModal(); buscarClientes(); q.focus();
+    });
+    $('rCancelar').addEventListener('click', function () { d.close(); });
+    d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+    f.addEventListener('submit', function (e) {
+      if (!$('rCliente').value) { e.preventDefault(); aviso('Elige el cliente que se lleva la pieza.'); q.focus(); return; }
+      if (!(parseInt(cant.value, 10) >= 1) || !(parseFloat(precio.value) >= 0)) { e.preventDefault(); return; }
+      $('rConfirmar').disabled = true;
+    });
+  })();
+</script>

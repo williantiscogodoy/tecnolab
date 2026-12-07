@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Salidas{% endblock %}
+{% block page_title %}Usuarios{% endblock %}
+{% block page_sub %}<span class="date">Todo lo que sale del inventario: pagos, precios y clientes</span>{% endblock %}
+
+{% block extra_head %}
+{% include "usuarios/_estilos.html" %}
+<style>
+  .toolbar select.input { width: auto; flex: 0 1 170px; }
+  .toolbar .date-f { display: grid; gap: 0.25rem; flex: 0 1 150px; }
+  .toolbar .date-f label { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+  .toolbar input[type="date"] { color-scheme: dark; }
+  :root[data-theme="light"] .toolbar input[type="date"] { color-scheme: light; }
+  .btn[aria-disabled="true"] { opacity: 0.4; pointer-events: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% include "usuarios/_tabs.html" %}
+
+<div id="resumen">{% include "usuarios/_salidas_resumen.html" %}</div>
+
+<section class="panel reveal" style="--i:2">
+  <form method="get" class="toolbar" id="filtros" role="search">
+    <div class="search"><svg class="ico"><use href="#i-search"/></svg><input class="input" type="search" name="q" id="q" value="{{ q }}" placeholder="Buscar pantalla, SKU o cliente" aria-label="Buscar" autocomplete="off"></div>
+    <select class="input" name="pago" aria-label="Forma de pago">
+      <option value="">Todos los pagos</option>
+      <option value="EFECTIVO" {% if pago_sel == 'EFECTIVO' %}selected{% endif %}>Efectivo</option>
+      <option value="QR" {% if pago_sel == 'QR' %}selected{% endif %}>QR</option>
+      <option value="FIADO" {% if pago_sel == 'FIADO' %}selected{% endif %}>Fiado</option>
+      <option value="retiro" {% if pago_sel == 'retiro' %}selected{% endif %}>Retiros (sin venta)</option>
+    </select>
+    <div class="date-f"><label for="fDesde">Desde</label><input class="input" type="date" name="desde" id="fDesde" value="{{ desde }}"></div>
+    <div class="date-f"><label for="fHasta">Hasta</label><input class="input" type="date" name="hasta" id="fHasta" value="{{ hasta }}"></div>
+    <button class="btn keep-label" type="submit"><span>Filtrar</span></button>
+    <span id="acciones">{% include "usuarios/_salidas_acciones.html" %}</span>
+  </form>
+
+  <div id="resultados">{% include "usuarios/_salidas_resultados.html" %}</div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Filtros en vivo: escribir o cambiar pago/fechas actualiza la lista, los totales y el botón de Word al instante
+  (function () {
+    TL.vivo({
+      input: document.getElementById('q'),
+      regiones: { resumen: document.getElementById('resumen'), acciones: document.getElementById('acciones'), resultados: document.getElementById('resultados') }
+    });
+  })();
+</script>
+{% endblock %}

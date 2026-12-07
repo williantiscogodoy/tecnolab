@@ -13,10 +13,11 @@ W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
 def abrir(respuesta):
-    """Devuelve (zip, textos del documento). Falla si algún archivo interno no es XML válido."""
+    """Devuelve (zip, textos del documento). Falla si algún archivo XML interno no está bien formado."""
     z = zipfile.ZipFile(io.BytesIO(respuesta.content))
     for nombre in z.namelist():
-        ET.fromstring(z.read(nombre))          # debe ser XML bien formado
+        if nombre.endswith((".xml", ".rels")):     # el logo es una imagen, no XML
+            ET.fromstring(z.read(nombre))          # debe ser XML bien formado
     raiz = ET.fromstring(z.read("word/document.xml"))
     return z, [t.text or "" for t in raiz.iter(W + "t")]
 

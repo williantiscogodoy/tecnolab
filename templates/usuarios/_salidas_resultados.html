@@ -1,0 +1,42 @@
+{% if page_obj %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Fecha y hora</th><th>Pantalla</th><th class="num">Cant.</th><th>Pago</th>
+        <th class="num">Precio</th><th class="num">Total</th><th>Cliente</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in page_obj %}
+      {% with v=m.venta %}
+      <tr>
+        <td style="white-space:nowrap">{{ m.fecha|date:"d/m/Y" }}<span class="sub">{{ m.fecha|date:"H:i" }}</span></td>
+        <td><span class="name">{% if v %}{{ v.producto_nombre }}{% else %}{{ m.producto.nombre }}{% endif %}</span>
+          <span class="sub">{% if m.producto.sku %}SKU {{ m.producto.sku }} · {% endif %}{% if v and v.vendedor_nombre %}Vendió {{ v.vendedor_nombre }}{% elif m.usuario %}{{ m.usuario.get_username }}{% endif %}{% if not v and m.nota %} · {{ m.nota }}{% endif %}</span></td>
+        <td class="num">{{ m.cantidad }}</td>
+        <td>{% if v %}<span class="badge {% if v.metodo == 'QR' %}qr{% elif v.metodo == 'FIADO' %}out{% else %}efectivo{% endif %}">{{ v.get_metodo_display }}</span>{% else %}<span class="badge off">Retiro</span>{% endif %}</td>
+        <td class="num money">{% if v %}Bs {{ v.precio_unitario|floatformat:"2g" }}{% else %}<span class="sub">—</span>{% endif %}</td>
+        <td class="num money"><strong>{% if v %}Bs {{ v.total|floatformat:"2g" }}{% else %}—{% endif %}</strong></td>
+        <td>{% if v %}<a class="name" href="{% url 'cliente_detalle' v.cliente_id %}" title="Ver la ficha del cliente">{{ v.cliente.nombre }}</a>{% else %}<span class="sub">—</span>{% endif %}</td>
+      </tr>
+      {% endwith %}
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="pager">
+  <span>Mostrando {{ page_obj.start_index }}–{{ page_obj.end_index }} de {{ page_obj.paginator.count }}</span>
+  {% if page_obj.paginator.num_pages > 1 %}
+  <div class="btns">
+    <a class="btn keep-label" data-vivo href="?{% if qs %}{{ qs }}&{% endif %}page={% if page_obj.has_previous %}{{ page_obj.previous_page_number }}{% else %}1{% endif %}" {% if not page_obj.has_previous %}aria-disabled="true" tabindex="-1"{% endif %}>Anterior</a>
+    <a class="btn keep-label" data-vivo href="?{% if qs %}{{ qs }}&{% endif %}page={% if page_obj.has_next %}{{ page_obj.next_page_number }}{% else %}{{ page_obj.number }}{% endif %}" {% if not page_obj.has_next %}aria-disabled="true" tabindex="-1"{% endif %}>Siguiente</a>
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<div class="empty static"><svg class="ico"><use href="#i-swap"/></svg>
+  <strong>{% if hay_filtros %}Sin resultados{% else %}Aún no ha salido ninguna pieza{% endif %}</strong>
+  <span>{% if hay_filtros %}Prueba con otros filtros.{% else %}Cuando salgan piezas del inventario aparecerán aquí.{% endif %}</span></div>
+{% endif %}

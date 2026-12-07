@@ -1,0 +1,10 @@
+<section class="summary reveal" style="--i:1" aria-label="Resumen de salidas">
+  <div class="stat"><div class="chip cash"><svg class="ico"><use href="#i-swap"/></svg></div>
+    <div><small>Vendido{% if hay_filtros %} (filtro){% endif %}</small><strong>Bs {{ resumen.total|floatformat:"2g" }}</strong><span class="sub-n">{{ resumen.n_ventas }} venta{{ resumen.n_ventas|pluralize }} · {{ resumen.piezas }} pieza{{ resumen.piezas|pluralize }} salieron</span></div></div>
+  <div class="stat"><div class="chip in"><svg class="ico"><use href="#i-wallet"/></svg></div>
+    <div><small>Efectivo</small><strong>Bs {{ resumen.efectivo|floatformat:"2g" }}</strong></div></div>
+  <div class="stat"><div class="chip cash"><svg class="ico"><use href="#i-phone"/></svg></div>
+    <div><small>QR</small><strong>Bs {{ resumen.qr|floatformat:"2g" }}</strong></div></div>
+  <div class="stat"><div class="chip out"><svg class="ico"><use href="#i-users"/></svg></div>
+    <div><small>Fiado</small><strong>Bs {{ resumen.fiado|floatformat:"2g" }}</strong></div></div>
+</section>

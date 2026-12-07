@@ -286,6 +286,7 @@
     <nav class="nav">
       {% if es_ventas %}
       <a href="{% url 'ventas_panel' %}" {% if url == 'ventas_panel' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-cart"/></svg>Punto de venta</a>
+      <a href="{% url 'ventas_precios' %}" {% if url == 'ventas_precios' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-box"/></svg>Pantallas y precios</a>
       <a href="{% url 'ventas_historial' %}" {% if url == 'ventas_historial' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-list"/></svg>Historial de ventas</a>
       {% elif not request.user.is_staff %}
       <a href="{% url 'tecnico_panel' %}" {% if url|slice:':7' == 'tecnico' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-wrench"/></svg>Panel técnico</a>

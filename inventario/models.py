@@ -306,6 +306,11 @@ class Venta(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="ventas_realizadas"
     )
     nota = models.CharField(max_length=180, blank=True)
+    # Encargado de ventas que la hizo (solo cuando la retira un encargado desde su pantalla)
+    vendedor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="ventas_piezas"
+    )
+    vendedor_nombre = models.CharField(max_length=80, blank=True)
     fecha = models.DateTimeField(default=timezone.now)
 
     class Meta:

@@ -13,6 +13,8 @@ import re
 import zipfile
 from xml.sax.saxutils import escape
 
+from .marca import MARCA, MARCA_1, MARCA_2
+
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 AZUL = "2563EB"          # color de la marca (solo el logo y el nombre)
@@ -105,7 +107,7 @@ def _tabla(columnas, filas, *, margenes=(("top", 0), ("left", 0), ("bottom", 0),
 def _logo():
     return (
         '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
-        f'<wp:extent cx="{LOGO_EMU}" cy="{LOGO_EMU}"/><wp:docPr id="1" name="Logo" descr="C Y E Cell"/>'
+        f'<wp:extent cx="{LOGO_EMU}" cy="{LOGO_EMU}"/><wp:docPr id="1" name="Logo" descr="{_t(MARCA)}"/>'
         '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
         '<pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr>'
         '<pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
@@ -124,7 +126,7 @@ def _documento_lista(numero, estado, creada_por, creada_en, items, generado):
     ancho_lado = 2700
     ancho_centro = ANCHO - 2 * ancho_lado
     encabezado = _tabla([ancho_lado, ancho_centro, ancho_lado], [_fila([
-        _celda(_p(_logo() + _run("  Tecno", negrita=True, tam=24, color=TEXTO) + _run("lab", negrita=True, tam=24, color=AZUL)),
+        _celda(_p(_logo() + _run("  " + MARCA_1.rstrip() + " ", negrita=True, tam=24, color=TEXTO) + _run(MARCA_2, negrita=True, tam=24, color=AZUL)),
                ancho_lado),
         _celda(_p(_run(f"Lista de reposición #{numero}", negrita=True, tam=26, color=TEXTO, mayus=True, espaciado=10),
                   alinear="center"), ancho_centro),
@@ -194,7 +196,7 @@ def _pie(numero, generado):
         f'<w:pBdr><w:top w:val="single" w:sz="4" w:space="6" w:color="{LINEA_FINA}"/></w:pBdr>'
         f'<w:tabs><w:tab w:val="clear" w:pos="4680"/><w:tab w:val="clear" w:pos="9360"/><w:tab w:val="right" w:pos="{ANCHO}"/></w:tabs>'
         "</w:pPr>"
-        + texto(f"Tecnolab · Lista de reposición #{numero} · Generado el {generado}")
+        + texto(f"{MARCA} · Lista de reposición #{numero} · Generado el {generado}")
         + "<w:r><w:tab/></w:r>" + texto("Página ") + campo("PAGE") + texto(" de ") + campo("NUMPAGES")
         + "</w:p>"
     )
@@ -244,7 +246,7 @@ def _propiedades(titulo, creada_iso):
             '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
             'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" '
             'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
-            f"<dc:title>{_t(titulo)}</dc:title><dc:creator>Tecnolab</dc:creator>"
+            f"<dc:title>{_t(titulo)}</dc:title><dc:creator>{_t(MARCA)}</dc:creator>"
             f'<dcterms:created xsi:type="dcterms:W3CDTF">{creada_iso}</dcterms:created></cp:coreProperties>')
 
 

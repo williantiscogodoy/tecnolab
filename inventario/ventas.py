@@ -18,6 +18,7 @@ from django.db.models import Count, Q, Sum
 from django.http import HttpResponse, JsonResponse
 from django.template.loader import render_to_string
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -25,7 +26,7 @@ from django.views.decorators.http import require_POST
 
 from .busqueda import buscar
 from .documentos_ventas import DOCX_MIME, ventas_docx
-from .models import CajaMovimiento, Jornada, Producto, VentaMostrador
+from .models import CajaMovimiento, Cliente, Jornada, Movimiento, Producto, Venta, VentaMostrador
 from .roles import ADMIN, GRUPO_VENTAS, VENTAS, rol_de, rol_requerido, solo_admin
 
 def solo_ventas(vista):
@@ -99,6 +100,7 @@ def ventas_panel(request):
     if jornada:
         contexto.update({
             "vendedores": jornada.vendedores.order_by("first_name", "username"),
+            "disponibles": _encargados().exclude(pk__in=jornada.vendedores.values("pk")),
             "ultimas": jornada.ventas.order_by("-fecha", "-pk")[:5],
         })
     else:
@@ -124,6 +126,23 @@ def jornada_iniciar(request):
 
 @solo_ventas
 @require_POST
+def jornada_agregar(request):
+    """Suma a la jornada en curso a otros encargados de ventas (por ejemplo, cuando llegan más tarde)."""
+    jornada = _jornada_abierta(request.user)
+    if not jornada:
+        messages.error(request, "Primero inicia la jornada.")
+        return redirect("ventas_panel")
+    nuevos = list(_encargados().filter(pk__in=[x for x in request.POST.getlist("vendedores") if x.isdigit()]))
+    if not nuevos:
+        messages.error(request, "Elige a quién quieres añadir.")
+    else:
+        jornada.vendedores.add(*nuevos)
+        messages.success(request, "Añadido a la jornada: " + ", ".join(_nombre(u) for u in nuevos) + ".")
+    return _volver(request, "ventas_panel")
+
+
+@solo_ventas
+@require_POST
 def jornada_terminar(request):
     jornada = _jornada_abierta(request.user)
     if not jornada:
@@ -135,6 +154,24 @@ def jornada_terminar(request):
 
 
 @solo_ventas
+def ventas_precios(request):
+    """Pantallas y sus precios de venta, con el mismo buscador del sistema (solo lectura: sin costos ni ganancias)."""
+    q = request.GET.get("q", "").strip()
+    productos = Producto.objects.filter(activo=True).select_related("categoria").prefetch_related("imagenes")
+    productos = buscar(productos, q, ("nombre", "sku", "categoria__nombre", "descripcion"))
+    pagina = Paginator(productos.order_by("_aprox", "nombre"), 12).get_page(request.GET.get("page"))
+    params = request.GET.copy()
+    for k in ("page", "partial"):
+        params.pop(k, None)
+    jornada = _jornada_abierta(request.user)
+    contexto = {"es_ventas": True, "page_obj": pagina, "q": q, "qs": params.urlencode(), "hay_filtros": bool(q),
+                "jornada": jornada, "vendedores": jornada.vendedores.order_by("first_name", "username") if jornada else []}
+    if request.GET.get("partial"):   # búsqueda en vivo
+        return JsonResponse({"resultados": render_to_string("ventas/_precios_resultados.html", contexto, request)})
+    return render(request, "ventas/precios.html", contexto)
+
+
+@solo_ventas
 def producto_por_codigo(request):
     """Lector de código de barras: busca el producto por su SKU y devuelve nombre y precio de venta."""
     codigo = request.GET.get("codigo", "").strip()
@@ -142,6 +179,82 @@ def producto_por_codigo(request):
     if not producto:
         return JsonResponse({"encontrado": False}, status=404)
     return JsonResponse({"encontrado": True, "nombre": producto.nombre, "sku": producto.sku, "precio": f"{producto.precio_venta:.2f}"})
+
+
+@solo_ventas
+@require_POST
+def ventas_retirar(request, pk):
+    """El encargado retira una pieza para un cliente registrado: sale del inventario y queda como venta
+    (efectivo, QR o fiado), a nombre del encargado que la hizo. Mismas reglas de caja que el retiro del técnico."""
+    destino = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(destino, allowed_hosts={request.get_host()}):
+        destino = reverse("ventas_precios")
+
+    jornada = _jornada_abierta(request.user)
+    if not jornada:
+        messages.error(request, "Primero inicia la jornada.")
+        return redirect("ventas_panel")
+
+    try:
+        cantidad = int(request.POST.get("cantidad", ""))
+    except ValueError:
+        cantidad = 0
+    metodo = request.POST.get("metodo", "")
+    nota = " ".join(request.POST.get("nota", "").split())[:150]
+    cliente_id = request.POST.get("cliente", "")
+    cliente = Cliente.objects.filter(pk=int(cliente_id), activo=True).first() if cliente_id.isdigit() else None
+
+    vendedores = jornada.vendedores.all()
+    vendedor = vendedores.filter(pk=request.POST.get("vendedor") or 0).first() if vendedores.exists() else None
+
+    if cantidad < 1:
+        messages.error(request, "Indica una cantidad de al menos 1.")
+    elif metodo not in (Venta.EFECTIVO, Venta.QR, Venta.FIADO):
+        messages.error(request, "Elige la forma de pago: efectivo, QR o fiado.")
+    elif cliente is None:
+        messages.error(request, "Elige el cliente que se lleva la pieza.")
+    elif vendedores.exists() and vendedor is None:
+        messages.error(request, "Elige qué encargado de ventas hizo el retiro.")
+    else:
+        try:
+            precio_texto = request.POST.get("precio", "").strip()
+            precio = _dinero(precio_texto, "precio") if precio_texto else None
+        except ValueError as e:
+            messages.error(request, str(e))
+            return redirect(destino)
+        with transaction.atomic():
+            # Bloquea el producto para que dos retiros a la vez no dejen el stock en negativo
+            producto = get_object_or_404(Producto.objects.select_for_update().select_related("categoria"), pk=pk, activo=True)
+            precio = producto.precio_venta if precio is None else precio
+            if cantidad > producto.stock:
+                messages.error(request, f"Solo hay {producto.stock} unidad(es) de “{producto.nombre}”.")
+                return redirect(destino)
+            quien = _nombre(vendedor or request.user)
+            etiqueta = dict(Venta.METODOS)[metodo]
+            caja = CajaMovimiento.TECNICO if producto.categoria.es_tecnica else CajaMovimiento.PRODUCTOS
+            nombre_caja = dict(CajaMovimiento.CAJAS)[caja].lower()
+            movimiento = Movimiento.objects.create(
+                producto=producto, tipo=Movimiento.SALIDA, cantidad=cantidad, usuario=request.user,
+                nota=f"Venta a {cliente.nombre} ({etiqueta}) · Vendedor: {quien}" + (f": {nota}" if nota else ""),
+            )
+            total = (precio * cantidad).quantize(Decimal("0.01"))
+            venta = Venta.objects.create(
+                cliente=cliente, producto=producto, producto_nombre=producto.nombre, cantidad=cantidad,
+                precio_unitario=precio, costo_unitario=producto.precio_compra, total=total, metodo=metodo,
+                caja=caja, movimiento=movimiento, usuario=request.user, nota=nota,
+                vendedor=vendedor, vendedor_nombre=quien,
+            )
+            if metodo != Venta.FIADO:   # fiado no entra a caja hasta que el cliente pague
+                CajaMovimiento.objects.create(
+                    caja=caja, metodo=metodo, monto=total, origen=CajaMovimiento.VENTA,
+                    concepto=f"Venta: {cantidad} × {producto.nombre} a {cliente.nombre}"[:200],
+                    usuario=request.user, venta=venta, cliente=cliente,
+                )
+                aviso = f"Se registraron Bs {total:.2f} ({etiqueta.lower()})."
+            else:
+                aviso = f"Quedó fiado: {cliente.nombre} debe ahora Bs {cliente.deuda:.2f}."
+            messages.success(request, f"Retiraste {cantidad} × “{producto.nombre}” para {cliente.nombre}, vendido por {quien}. {aviso} Quedan {producto.stock}.")
+    return redirect(destino)
 
 
 @solo_ventas

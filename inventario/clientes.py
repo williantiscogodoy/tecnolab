@@ -15,7 +15,7 @@ from django.views.decorators.http import require_POST
 
 from .busqueda import buscar
 from .models import CajaMovimiento, Cliente, Venta
-from .roles import admin_o_tecnico, solo_admin
+from .roles import admin_tecnico_o_ventas, solo_admin
 
 CERO = Decimal("0")
 
@@ -121,7 +121,7 @@ class ClienteForm(forms.ModelForm):
 
 
 # ------------------------------------------------------------------ al retirar una pieza (técnico y admin)
-@admin_o_tecnico
+@admin_tecnico_o_ventas
 def clientes_buscar(request):
     """Clientes activos para elegir al retirar una pieza; primero los que compraron hace poco."""
     q = request.GET.get("q", "").strip()
@@ -131,7 +131,7 @@ def clientes_buscar(request):
     return JsonResponse({"resultados": [_datos_cliente(c, deudas.get(c.pk, CERO)) for c in clientes]})
 
 
-@admin_o_tecnico
+@admin_tecnico_o_ventas
 @require_POST
 def clientes_rapido(request):
     """Crea un cliente al momento (nombre y teléfono) sin salir del cuadro de retiro."""

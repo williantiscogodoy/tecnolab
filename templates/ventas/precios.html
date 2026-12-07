@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Pantallas y precios{% endblock %}
+{% block page_title %}Pantallas y precios{% endblock %}
+{% block page_sub %}<span class="date">Busca una pantalla para ver su precio o retirarla para un cliente</span>{% endblock %}
+
+{% block extra_head %}
+{% include "ventas/_estilos.html" %}
+<style>
+  .cell-prod { display: flex; align-items: center; gap: 0.8rem; min-width: 200px; }
+  .thumb { width: 46px; height: 46px; flex: none; border-radius: 12px; object-fit: cover; background: var(--surface-2); border: 1px solid var(--border); }
+  .thumb.ph { display: grid; place-items: center; color: var(--muted); }
+  .precio { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% if not jornada %}
+<div class="panel reveal" style="--i:1;display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap">
+  <span>Para retirar una pieza para un cliente primero inicia la jornada.</span>
+  <a class="btn primary keep-label" href="{% url 'ventas_panel' %}"><span>Ir al punto de venta</span></a>
+</div>
+{% endif %}
+
+<section class="panel reveal" style="--i:2">
+  <form method="get" class="toolbar" role="search">
+    <div class="search"><svg class="ico"><use href="#i-search"/></svg><input class="input" type="search" name="q" id="q" value="{{ q }}" placeholder="Buscar pantalla, modelo o SKU" aria-label="Buscar pantalla" autocomplete="off"></div>
+    <button class="btn keep-label" type="submit"><span>Buscar</span></button>
+  </form>
+  <div id="resultados">{% include "ventas/_precios_resultados.html" %}</div>
+</section>
+{% include "ventas/_retirar.html" %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    TL.vivo({ input: document.getElementById('q'), regiones: { resultados: document.getElementById('resultados') } });
+  })();
+</script>
+{% endblock %}

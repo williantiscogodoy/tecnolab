@@ -63,12 +63,20 @@
     <div class="panel-head"><div><h2>Nueva venta</h2></div></div>
     <form method="post" action="{% url 'venta_crear' %}" id="formVenta" novalidate autocomplete="off">
       {% csrf_token %}
-      {% if vendedores %}
       <div class="field"><label for="vVendedor">Vendedor</label>
-        <select class="input" name="vendedor" id="vVendedor" required>
-          {% for v in vendedores %}<option value="{{ v.pk }}">{% firstof v.first_name v.username %}</option>{% endfor %}
-        </select></div>
-      {% endif %}
+        <div class="scan-row">
+          {% if vendedores %}
+          <select class="input" name="vendedor" id="vVendedor" required>
+            {% for v in vendedores %}<option value="{{ v.pk }}">{% firstof v.first_name v.username %}</option>{% endfor %}
+          </select>
+          {% else %}
+          <span class="hint" style="align-self:center;flex:1">Sin vendedores en la jornada. Toca + para añadir.</span>
+          {% endif %}
+          <button class="btn" type="button" id="btnMasVend" aria-label="Añadir un encargado de ventas a la jornada" title="Añadir un encargado de ventas">
+            <svg class="ico"><use href="#i-plus"/></svg>
+          </button>
+        </div>
+      </div>
       <div class="field"><label for="vCodigo">Escanea el producto</label>
         <div class="scan-row">
           <input class="input" type="text" id="vCodigo" data-url="{% url 'venta_codigo' %}" placeholder="Pasa el lector por el código de barras" autocomplete="off" inputmode="text" enterkeyhint="search">
@@ -122,6 +130,25 @@
 </div>
 {% include "ventas/_devolver.html" %}
 
+<dialog id="dlgMasVend" aria-labelledby="dlgMasVendTitulo">
+  <form method="post" action="{% url 'jornada_agregar' %}" class="dlg" id="formMasVend">
+    {% csrf_token %}
+    <h2 id="dlgMasVendTitulo">Añadir encargado de ventas</h2>
+    {% if disponibles %}
+    <p>Marca a quién llegó para que aparezca como vendedor en esta jornada.</p>
+    <div class="quienes" style="margin:0">
+      {% for v in disponibles %}<label><input type="checkbox" name="vendedores" value="{{ v.pk }}">{% firstof v.first_name v.username %}</label>{% endfor %}
+    </div>
+    {% else %}
+    <p>Todos los encargados de ventas ya están en la jornada. Si llegó alguien nuevo, pídele al administrador que cree su cuenta en Usuarios &gt; Personal con el rol “Encargado de ventas”.</p>
+    {% endif %}
+    <div class="btns">
+      <button class="btn keep-label" type="button" id="masVendCerrar"><span>Cancelar</span></button>
+      {% if disponibles %}<button class="btn primary keep-label" type="submit"><span>Añadir a la jornada</span></button>{% endif %}
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlgCamara" aria-labelledby="dlgCamaraTitulo">
   <div class="dlg">
     <h2 id="dlgCamaraTitulo">Escanear con la cámara</h2>
@@ -138,6 +165,10 @@
   (function () {
     var f = document.getElementById('formVenta');
     if (!f) return;
+    var dm = document.getElementById('dlgMasVend');
+    document.getElementById('btnMasVend').addEventListener('click', function () { dm.showModal(); });
+    document.getElementById('masVendCerrar').addEventListener('click', function () { dm.close(); });
+    dm.addEventListener('click', function (e) { if (e.target === dm) dm.close(); });
     var precio = document.getElementById('vPrecio'), desc = document.getElementById('vDesc'), total = document.getElementById('vTotal');
     function num(el) { var n = parseFloat(String(el.value).replace(',', '.')); return isNaN(n) ? 0 : n; }
     function calcular() { total.textContent = 'Bs ' + Math.max(num(precio) - num(desc), 0).toFixed(2); }

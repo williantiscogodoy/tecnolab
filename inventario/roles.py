@@ -53,3 +53,4 @@ def rol_requerido(*roles):
 
 solo_admin = rol_requerido(ADMIN)
 admin_o_tecnico = rol_requerido(ADMIN, TECNICO)
+admin_tecnico_o_ventas = rol_requerido(ADMIN, TECNICO, VENTAS)   # buscar o crear clientes al retirar una pieza
