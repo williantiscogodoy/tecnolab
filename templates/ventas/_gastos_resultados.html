@@ -1,0 +1,35 @@
+{% if page_obj %}
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Fecha y hora</th><th>Gasto</th><th>Pago</th><th class="num">Monto</th><th>Estado</th><th><span style="position:absolute;left:-9999px">Acciones</span></th></tr></thead>
+    <tbody>
+      {% for g in page_obj %}
+      <tr>
+        <td style="white-space:nowrap">{{ g.fecha|date:"d/m/Y" }}<span class="sub">{{ g.fecha|date:"H:i" }}</span></td>
+        <td><span class="name">{{ g.concepto }}</span><span class="sub">{{ g.vendedor_nombre }}{% if es_admin and g.usuario %} · Cuenta: {{ g.usuario.get_username }}{% endif %}</span></td>
+        <td><span class="badge {% if g.metodo == 'QR' %}qr{% else %}efectivo{% endif %}">{{ g.get_metodo_display }}</span></td>
+        <td class="num"><span class="money-in {% if g.anulado %}dev{% endif %}" {% if not g.anulado %}style="color:var(--danger)"{% endif %}>− Bs {{ g.monto|floatformat:"2g" }}</span></td>
+        <td>
+          {% if g.anulado %}<span class="badge off">Anulado</span><span class="motivo" style="display:block">{{ g.motivo_anulacion }}{% if es_admin and g.anulado_por %} · {{ g.anulado_por.get_username }}{% endif %}</span>
+          {% else %}<span class="badge out">Descontado</span>{% endif %}
+        </td>
+        <td>{% if not g.anulado %}<div class="row-actions"><button class="act danger js-anular" type="button" data-url="{% url 'gasto_anular' g.pk %}" data-concepto="{{ g.concepto }}" aria-label="Anular {{ g.concepto }}" title="Anular"><svg class="ico"><use href="#i-undo"/></svg></button></div>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="pager">
+  <span>Mostrando {{ page_obj.start_index }}–{{ page_obj.end_index }} de {{ page_obj.paginator.count }}</span>
+  {% if page_obj.paginator.num_pages > 1 %}
+  <div class="btns">
+    <a class="btn keep-label" {% if es_admin %}data-vivo{% endif %} href="?{% if qs %}{{ qs }}&{% endif %}page={% if page_obj.has_previous %}{{ page_obj.previous_page_number }}{% else %}1{% endif %}" {% if not page_obj.has_previous %}aria-disabled="true" tabindex="-1"{% endif %}>Anterior</a>
+    <a class="btn keep-label" {% if es_admin %}data-vivo{% endif %} href="?{% if qs %}{{ qs }}&{% endif %}page={% if page_obj.has_next %}{{ page_obj.next_page_number }}{% else %}{{ page_obj.number }}{% endif %}" {% if not page_obj.has_next %}aria-disabled="true" tabindex="-1"{% endif %}>Siguiente</a>
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<div class="empty static"><svg class="ico"><use href="#i-wallet"/></svg>
+  <strong>{% if hay_filtros %}Sin resultados{% else %}Aún no hay gastos{% endif %}</strong>
+  <span>{% if hay_filtros %}Prueba con otros filtros.{% else %}Los gastos que se registren aparecerán aquí.{% endif %}</span></div>
+{% endif %}

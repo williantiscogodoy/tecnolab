@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Gastos{% endblock %}
+{% block page_title %}Ventas{% endblock %}
+{% block page_sub %}<span class="date">Gastos de los encargados de ventas (se descuentan de la caja de productos)</span>{% endblock %}
+
+{% block extra_head %}{% include "ventas/_estilos.html" %}{% endblock %}
+
+{% block content %}
+<nav class="tabs" aria-label="Qué ver">
+  <a class="tab" href="{% url 'movimiento_lista' %}"><svg class="ico"><use href="#i-box"/></svg>Inventario</a>
+  <a class="tab" href="{% url 'movimiento_lista' %}?vista=caja"><svg class="ico"><use href="#i-wallet"/></svg>Caja</a>
+  <a class="tab" href="{% url 'ventas_lista' %}"><svg class="ico"><use href="#i-cart"/></svg>Ventas</a>
+  <a class="tab" href="{% url 'gastos_lista' %}" aria-current="true"><svg class="ico"><use href="#i-undo"/></svg>Gastos</a>
+</nav>
+
+<div id="resumen">{% include "ventas/_gastos_resumen.html" %}</div>
+
+<section class="panel reveal" style="--i:2">
+  <form method="get" class="toolbar" id="filtros" role="search">
+    <div class="search"><svg class="ico"><use href="#i-search"/></svg><input class="input" type="search" name="q" id="q" value="{{ q }}" placeholder="Buscar gasto o persona" aria-label="Buscar" autocomplete="off"></div>
+    <select class="input" name="metodo" aria-label="Forma de pago">
+      <option value="">Efectivo y QR</option>
+      <option value="EFECTIVO" {% if metodo_sel == 'EFECTIVO' %}selected{% endif %}>Solo efectivo</option>
+      <option value="QR" {% if metodo_sel == 'QR' %}selected{% endif %}>Solo QR</option>
+    </select>
+    <select class="input" name="estado" aria-label="Estado">
+      <option value="">Todos</option>
+      <option value="vigentes" {% if estado_sel == 'vigentes' %}selected{% endif %}>Vigentes</option>
+      <option value="anulados" {% if estado_sel == 'anulados' %}selected{% endif %}>Anulados</option>
+    </select>
+    <div class="date-f"><label for="fDesde">Desde</label><input class="input" type="date" name="desde" id="fDesde" value="{{ desde }}"></div>
+    <div class="date-f"><label for="fHasta">Hasta</label><input class="input" type="date" name="hasta" id="fHasta" value="{{ hasta }}"></div>
+    <button class="btn keep-label" type="submit"><span>Filtrar</span></button>
+    <span id="acciones">{% include "ventas/_gastos_acciones.html" %}</span>
+  </form>
+  <div id="resultados">{% include "ventas/_gastos_resultados.html" %}</div>
+</section>
+
+{% include "ventas/_anular_gasto.html" %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    TL.vivo({ input: document.getElementById('q'), regiones: { resumen: document.getElementById('resumen'), acciones: document.getElementById('acciones'), resultados: document.getElementById('resultados') } });
+  })();
+</script>
+{% endblock %}

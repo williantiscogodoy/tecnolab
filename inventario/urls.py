@@ -88,5 +88,9 @@ urlpatterns = [
     path("ventas/historial/", ventas.ventas_historial, name="ventas_historial"),
     path("ventas/<int:pk>/devolver/", ventas.venta_devolver, name="venta_devolver"),
     path("ventas/todas/", ventas.ventas_lista, name="ventas_lista"),
+    path("ventas/gastos/", ventas.gastos_panel, name="gastos_panel"),
+    path("ventas/gastos/nuevo/", ventas.gasto_crear, name="gasto_crear"),
+    path("ventas/gastos/todos/", ventas.gastos_lista, name="gastos_lista"),
+    path("ventas/gastos/<int:pk>/anular/", ventas.gasto_anular, name="gasto_anular"),
     path("ventas/todas/word/", ventas.ventas_word, name="ventas_word"),
 ]

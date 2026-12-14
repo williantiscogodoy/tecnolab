@@ -1,0 +1,35 @@
+{# Diálogo para anular un gasto con su motivo. Se abre con cualquier botón .js-anular (data-url, data-concepto). #}
+<dialog id="dlgAnular" aria-labelledby="dlgAnularTitulo">
+  <form method="post" class="dlg" id="formAnular" novalidate autocomplete="off">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="">
+    <h2 id="dlgAnularTitulo">Anular gasto</h2>
+    <p>Se anulará <strong id="anConcepto"></strong>. El dinero vuelve a la caja y el gasto queda marcado como anulado.</p>
+    <div class="field"><label for="anMotivo">Motivo</label>
+      <textarea class="input" name="motivo" id="anMotivo" rows="3" maxlength="250" required placeholder="Ej. Me equivoqué de monto"></textarea>
+    </div>
+    <div class="btns">
+      <button class="btn keep-label" type="button" data-cerrar>Cancelar</button>
+      <button class="btn danger keep-label" type="submit"><span>Confirmar anulación</span></button>
+    </div>
+  </form>
+</dialog>
+<script>
+  (function () {
+    var d = document.getElementById('dlgAnular'), f = document.getElementById('formAnular');
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('.js-anular');
+      if (!b) return;
+      f.action = b.dataset.url;
+      f.elements.next.value = location.pathname + location.search;
+      document.getElementById('anConcepto').textContent = b.dataset.concepto;
+      document.getElementById('anMotivo').value = '';
+      d.showModal(); document.getElementById('anMotivo').focus();
+    });
+    d.querySelectorAll('[data-cerrar]').forEach(function (b) { b.addEventListener('click', function () { d.close(); }); });
+    d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+    f.addEventListener('submit', function (e) {
+      if (!document.getElementById('anMotivo').value.trim()) { e.preventDefault(); document.getElementById('anMotivo').focus(); }
+    });
+  })();
+</script>

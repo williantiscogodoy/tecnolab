@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Gastos{% endblock %}
+{% block page_title %}Gastos{% endblock %}
+{% block page_sub %}<span class="date">Lo que gastas sale de la caja</span>{% endblock %}
+
+{% block extra_head %}
+{% include "ventas/_estilos.html" %}
+<style>
+  .gas { display: grid; grid-template-columns: minmax(0, 430px) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+  @media (max-width: 960px) { .gas { grid-template-columns: minmax(0, 1fr); } }
+  .gas form .field + .field, .gas form .seg { margin-top: 1rem; }
+  .gas .big { width: 100%; margin-top: 1.1rem; padding: 0.95rem 1rem; font-size: 1.05rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% if not jornada %}
+<div class="panel reveal" style="--i:1;display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap">
+  <span>Para registrar un gasto primero inicia la jornada.</span>
+  <a class="btn primary keep-label" href="{% url 'ventas_panel' %}"><span>Ir al punto de venta</span></a>
+</div>
+{% endif %}
+<div class="gas">
+  <section class="panel reveal" style="--i:2">
+    <div class="panel-head"><div><h2>Nuevo gasto</h2></div></div>
+    <form method="post" action="{% url 'gasto_crear' %}" id="formGasto" novalidate autocomplete="off">
+      {% csrf_token %}
+      {% if vendedores %}
+      <div class="field"><label for="gVendedor">¿Quién lo hizo?</label>
+        <select class="input" name="vendedor" id="gVendedor" required>
+          {% for v in vendedores %}<option value="{{ v.pk }}">{% firstof v.first_name v.username %}</option>{% endfor %}
+        </select></div>
+      {% endif %}
+      <div class="field"><label for="gConcepto">¿En qué se gastó?</label><input class="input" type="text" name="concepto" id="gConcepto" maxlength="200" required placeholder="Ej. Almuerzo, pasajes, artículos de limpieza"></div>
+      <div class="field"><label for="gMonto">Monto (Bs)</label><input class="input" type="text" inputmode="decimal" name="monto" id="gMonto" required placeholder="0.00"></div>
+      <div class="seg" role="radiogroup" aria-label="Cómo se pagó">
+        <label><input type="radio" name="metodo" value="EFECTIVO" checked>Efectivo</label>
+        <label><input type="radio" name="metodo" value="QR">QR</label>
+      </div>
+      <button class="btn primary keep-label big" type="submit" id="gEnviar" {% if not jornada %}disabled{% endif %}><svg class="ico"><use href="#i-check"/></svg><span>Registrar gasto</span></button>
+    </form>
+  </section>
+
+  <section class="panel reveal" style="--i:3">
+    <div class="panel-head"><div><h2>Mis gastos</h2><p>Los de tu cuenta, del más reciente al más antiguo</p></div></div>
+    {% include "ventas/_gastos_resultados.html" %}
+  </section>
+</div>
+{% include "ventas/_anular_gasto.html" %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.getElementById('formGasto').addEventListener('submit', function () { document.getElementById('gEnviar').disabled = true; });
+</script>
+{% endblock %}

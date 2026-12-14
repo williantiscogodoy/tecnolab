@@ -26,7 +26,7 @@ from django.views.decorators.http import require_POST
 
 from .busqueda import buscar
 from .documentos_ventas import DOCX_MIME, ventas_docx
-from .models import CajaMovimiento, Cliente, Jornada, Movimiento, Producto, Venta, VentaMostrador
+from .models import CajaMovimiento, Cliente, Gasto, Jornada, Movimiento, Producto, Venta, VentaMostrador
 from .roles import ADMIN, GRUPO_VENTAS, VENTAS, rol_de, rol_requerido, solo_admin
 
 def solo_ventas(vista):
@@ -452,4 +452,137 @@ def venta_devolver(request, pk):
         if caja:
             caja.delete()   # el dinero devuelto deja de contar en la caja de productos
     messages.success(request, f"Venta devuelta: {venta.producto} (Bs {venta.total:.2f}).")
+    return _volver(request, por_defecto)
+
+
+# ============================== Gastos ==============================
+# Un gasto se descuenta de la caja de productos (movimiento negativo) y se puede anular indicando el motivo.
+def _filtrar_gastos(request, base, es_admin):
+    q = request.GET.get("q", "").strip()
+    metodo = request.GET.get("metodo", "")
+    estado = request.GET.get("estado", "")
+    desde = parse_date(request.GET.get("desde", "") or "")
+    hasta = parse_date(request.GET.get("hasta", "") or "")
+    gastos = base.select_related("usuario", "anulado_por")
+    if desde:
+        gastos = gastos.filter(fecha__date__gte=desde)
+    if hasta:
+        gastos = gastos.filter(fecha__date__lte=hasta)
+    if metodo in (Gasto.EFECTIVO, Gasto.QR):
+        gastos = gastos.filter(metodo=metodo)
+    else:
+        metodo = ""
+    if estado == "vigentes":
+        gastos = gastos.filter(anulado=False)
+    elif estado == "anulados":
+        gastos = gastos.filter(anulado=True)
+    else:
+        estado = ""
+    gastos = buscar(gastos, q, ("concepto", "vendedor_nombre"))
+    return gastos, {"q": q, "metodo_sel": metodo, "estado_sel": estado,
+                    "desde": desde.isoformat() if desde else "", "hasta": hasta.isoformat() if hasta else "",
+                    "hay_filtros": bool(q or metodo or estado or desde or hasta)}
+
+
+def _resumen_gastos(gastos):
+    vigentes = gastos.filter(anulado=False)
+    por_metodo = {r["metodo"]: r["t"] for r in vigentes.values("metodo").annotate(t=Sum("monto")).order_by()}
+    efectivo, qr = por_metodo.get(Gasto.EFECTIVO, CERO), por_metodo.get(Gasto.QR, CERO)
+    anulados = gastos.filter(anulado=True).aggregate(n=Count("pk"), t=Sum("monto"))
+    return {"total": efectivo + qr, "efectivo": efectivo, "qr": qr, "n": vigentes.count(),
+            "n_anulados": anulados["n"], "total_anulados": anulados["t"] or CERO}
+
+
+@solo_ventas
+def gastos_panel(request):
+    """El encargado registra un gasto y ve los de su cuenta."""
+    jornada = _jornada_abierta(request.user)
+    gastos = Gasto.objects.filter(usuario=request.user).select_related("anulado_por").order_by("-fecha", "-pk")
+    pagina = Paginator(gastos, 10).get_page(request.GET.get("page"))
+    params = request.GET.copy()
+    params.pop("page", None)
+    return render(request, "ventas/gastos.html", {
+        "es_ventas": True, "es_admin": False, "jornada": jornada, "page_obj": pagina, "qs": params.urlencode(),
+        "vendedores": jornada.vendedores.order_by("first_name", "username") if jornada else [],
+    })
+
+
+@solo_ventas
+@require_POST
+def gasto_crear(request):
+    jornada = _jornada_abierta(request.user)
+    if not jornada:
+        messages.error(request, "Primero inicia la jornada.")
+        return redirect("ventas_panel")
+    concepto = " ".join(request.POST.get("concepto", "").split())[:200]
+    metodo = request.POST.get("metodo", "")
+    try:
+        monto = _dinero(request.POST.get("monto"), "monto")
+        if not concepto:
+            raise ValueError("Escribe en qué se gastó.")
+        if monto <= 0:
+            raise ValueError("El monto debe ser mayor a cero.")
+        if metodo not in (Gasto.EFECTIVO, Gasto.QR):
+            raise ValueError("Elige si se pagó en efectivo o por QR.")
+    except ValueError as e:
+        messages.error(request, str(e))
+        return redirect("gastos_panel")
+
+    vendedores = jornada.vendedores.all()
+    vendedor = None
+    if vendedores.exists():
+        vendedor = vendedores.filter(pk=request.POST.get("vendedor") or 0).first()
+        if not vendedor:
+            messages.error(request, "Elige quién hizo el gasto.")
+            return redirect("gastos_panel")
+    with transaction.atomic():
+        ahora = timezone.now()
+        caja = CajaMovimiento.objects.create(
+            caja=CajaMovimiento.PRODUCTOS, metodo=metodo, monto=-monto, origen=CajaMovimiento.GASTO,
+            concepto=f"Gasto: {concepto}"[:200], usuario=request.user, fecha=ahora,
+        )
+        Gasto.objects.create(
+            jornada=jornada, usuario=request.user, vendedor=vendedor, vendedor_nombre=_nombre(vendedor or request.user),
+            concepto=concepto, monto=monto, metodo=metodo, fecha=ahora, caja_mov=caja,
+        )
+    messages.success(request, f"Gasto registrado: Bs {monto:.2f}. Ya se descontó de la caja.")
+    return redirect("gastos_panel")
+
+
+@solo_admin
+def gastos_lista(request):
+    gastos, datos = _filtrar_gastos(request, Gasto.objects.all(), es_admin=True)
+    pagina = Paginator(gastos.order_by("-fecha", "-pk"), 15).get_page(request.GET.get("page"))
+    params = request.GET.copy()
+    for k in ("page", "partial"):
+        params.pop(k, None)
+    contexto = {**datos, "es_admin": True, "page_obj": pagina, "resumen": _resumen_gastos(gastos), "qs": params.urlencode()}
+    if request.GET.get("partial"):
+        return JsonResponse({n: render_to_string(f"ventas/_gastos_{n}.html", contexto, request) for n in ("resumen", "acciones", "resultados")})
+    return render(request, "ventas/gastos_lista.html", contexto)
+
+
+@admin_o_ventas
+@require_POST
+def gasto_anular(request, pk):
+    es_admin = rol_de(request.user) == ADMIN
+    motivo = request.POST.get("motivo", "").strip()[:250]
+    por_defecto = "gastos_lista" if es_admin else "gastos_panel"
+    if not motivo:
+        messages.error(request, "Escribe el motivo para anular el gasto.")
+        return _volver(request, por_defecto)
+    with transaction.atomic():
+        gastos = Gasto.objects.select_for_update()
+        if not es_admin:
+            gastos = gastos.filter(usuario=request.user)   # el encargado solo anula los de su cuenta
+        gasto = get_object_or_404(gastos, pk=pk)
+        if gasto.anulado:
+            messages.info(request, "Ese gasto ya estaba anulado.")
+            return _volver(request, por_defecto)
+        gasto.anulado, gasto.anulado_en, gasto.anulado_por, gasto.motivo_anulacion = True, timezone.now(), request.user, motivo
+        caja, gasto.caja_mov = gasto.caja_mov, None
+        gasto.save(update_fields=["anulado", "anulado_en", "anulado_por", "motivo_anulacion", "caja_mov"])
+        if caja:
+            caja.delete()   # el descuento desaparece y el dinero vuelve a la caja
+    messages.success(request, f"Gasto anulado: {gasto.concepto} (Bs {gasto.monto:.2f}). El dinero volvió a la caja.")
     return _volver(request, por_defecto)

@@ -287,6 +287,7 @@
       {% if es_ventas %}
       <a href="{% url 'ventas_panel' %}" {% if url == 'ventas_panel' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-cart"/></svg>Punto de venta</a>
       <a href="{% url 'ventas_precios' %}" {% if url == 'ventas_precios' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-box"/></svg>Pantallas y precios</a>
+      <a href="{% url 'gastos_panel' %}" {% if url == 'gastos_panel' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-wallet"/></svg>Gastos</a>
       <a href="{% url 'ventas_historial' %}" {% if url == 'ventas_historial' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-list"/></svg>Historial de ventas</a>
       {% elif not request.user.is_staff %}
       <a href="{% url 'tecnico_panel' %}" {% if url|slice:':7' == 'tecnico' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-wrench"/></svg>Panel técnico</a>
@@ -298,7 +299,7 @@
       <a href="{% url 'producto_lista' %}" {% if url|slice:':8' == 'producto' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-box"/></svg>Productos</a>
       <a href="{% url 'categoria_lista' %}" {% if url|slice:':9' == 'categoria' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-tag"/></svg>Categorías</a>
       <a href="{% url 'movimiento_lista' %}" {% if url|slice:':10' == 'movimiento' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-swap"/></svg>Movimientos</a>
-      <a href="{% url 'ventas_lista' %}" {% if url|slice:':6' == 'ventas' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-cart"/></svg>Ventas</a>
+      <a href="{% url 'ventas_lista' %}" {% if url|slice:':6' == 'ventas' or url|slice:':6' == 'gastos' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-cart"/></svg>Ventas</a>
       <a href="{% url 'reposicion_lista' %}" {% if url|slice:':10' == 'reposicion' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-list"/></svg>Reposición</a>
       <a href="{% url 'tecnico_panel' %}" {% if url|slice:':7' == 'tecnico' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-wrench"/></svg>Panel técnico</a>
       <a href="{% url 'reparacion_lista' %}" {% if url|slice:':10' == 'reparacion' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-phone"/></svg>Reparaciones</a>

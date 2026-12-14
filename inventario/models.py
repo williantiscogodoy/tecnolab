@@ -338,7 +338,9 @@ class CajaMovimiento(models.Model):
     VENTA = "VENTA"
     ABONO = "ABONO"   # pago (total o parcial) de una deuda por fiado
     MOSTRADOR = "MOSTRADOR"   # venta registrada por el encargado de ventas en el punto de venta
-    ORIGENES = [(REPARACION, "Reparación"), (VENTA, "Venta"), (ABONO, "Pago de deuda"), (MOSTRADOR, "Venta de mostrador")]
+    GASTO = "GASTO"           # gasto de un encargado de ventas: entra con monto NEGATIVO y resta de la caja
+    ORIGENES = [(REPARACION, "Reparación"), (VENTA, "Venta"), (ABONO, "Pago de deuda"), (MOSTRADOR, "Venta de mostrador"),
+                (GASTO, "Gasto")]
 
     caja = models.CharField(max_length=10, choices=CAJAS)
     metodo = models.CharField(max_length=10, choices=METODOS, default=EFECTIVO)
@@ -489,3 +491,33 @@ class VentaMostrador(models.Model):
 
     def __str__(self):
         return f"{self.producto} · Bs {self.total}"
+
+
+class Gasto(models.Model):
+    """Gasto de un encargado de ventas. Al registrarlo se descuenta de la caja de productos (movimiento negativo);
+    si se anula, ese descuento se quita y el dinero vuelve a la caja."""
+    EFECTIVO = "EFECTIVO"
+    QR = "QR"
+    METODOS = [(EFECTIVO, "Efectivo"), (QR, "QR")]
+
+    jornada = models.ForeignKey(Jornada, null=True, blank=True, on_delete=models.SET_NULL, related_name="gastos")
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="gastos_mostrador")
+    vendedor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="gastos_como_vendedor")
+    vendedor_nombre = models.CharField(max_length=80)
+    concepto = models.CharField(max_length=200)
+    monto = models.DecimalField(max_digits=10, decimal_places=2)
+    metodo = models.CharField(max_length=10, choices=METODOS, default=EFECTIVO)
+    fecha = models.DateTimeField(default=timezone.now)
+    caja_mov = models.OneToOneField(CajaMovimiento, null=True, blank=True, on_delete=models.SET_NULL, related_name="gasto")
+
+    anulado = models.BooleanField(default=False)
+    anulado_en = models.DateTimeField(null=True, blank=True)
+    anulado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="gastos_anulados")
+    motivo_anulacion = models.CharField(max_length=250, blank=True)
+
+    class Meta:
+        ordering = ["-fecha", "-pk"]
+        indexes = [models.Index(fields=["fecha"])]
+
+    def __str__(self):
+        return f"{self.concepto} · Bs {self.monto}"

@@ -20,7 +20,7 @@
           </td>
           <td><span class="badge {% if m.caja == 'TECNICO' %}tec{% else %}comp{% endif %}">{{ m.get_caja_display }}</span></td>
           <td><span class="badge {% if m.metodo == 'QR' %}qr{% else %}efectivo{% endif %}">{{ m.get_metodo_display }}</span></td>
-          <td class="num"><span class="money-in">Bs {{ m.monto|floatformat:"2g" }}</span></td>
+          <td class="num"><span class="money-in" {% if m.monto < 0 %}style="color:var(--danger)"{% endif %}>Bs {{ m.monto|floatformat:"2g" }}</span></td>
           {% if es_admin %}<td class="hide-md">{{ m.usuario.get_username|default:"—" }}</td>{% endif %}
         </tr>
         {% endfor %}
